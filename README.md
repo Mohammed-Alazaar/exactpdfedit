@@ -138,6 +138,24 @@ Dark theme is the default; the sun/moon button switches to light and the choice 
 and `editor.html` (red `#d33a2c`, graphite `#1c1d1f`/`#26282b`, ink `#ecebe8`).
 Before launch: create the mailbox hello@exactpdfedit.com, and publish the source code (AGPL, see License).
 
+## Accounts (Supabase)
+
+Optional accounts add saved signatures and saved PDFs. Editing never needs an account.
+
+| Piece | File |
+|---|---|
+| Database, storage buckets and security rules | `supabase/setup.sql` (run once in Supabase SQL Editor) |
+| Public project URL and publishable key | `assets/config.js` |
+| Client, header menu, sign-in form, save/load helpers | `assets/auth.js` |
+| Editor: Sign, Save, open `editor.html?doc=<id>` | `assets/editor-cloud.js` |
+| Sign in / sign up / reset / settings / delete account | `account.html` |
+| My files and My signatures | `files.html` |
+| supabase-js 2.119.2 (UMD, MIT) | `vendor/` |
+
+Files are stored privately as `<user id>/<file id>.pdf|png`. Row-level security means each user can only
+read and change their own rows and files. Limits: 100 PDFs (50 MB each) and 20 signatures per user.
+Never put the secret / service_role key in this repository.
+
 ## License
 
 MuPDF.js is licensed under **AGPL-3.0** (commercial licences are sold by Artifex).

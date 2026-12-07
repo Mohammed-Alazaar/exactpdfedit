@@ -73,3 +73,24 @@ footer .fine{margin-top:36px;padding-top:20px;border-top:1px solid var(--line);c
 .doc th,.doc td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
 .doc th{font-weight:600;color:var(--mute);font-size:14px}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+
+/* account and files pages */
+.card-auth{max-width:440px;background:var(--bar);border:1px solid var(--line);border-radius:16px;padding:20px 22px;margin-top:20px}
+form.card-auth{margin-top:10px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.btn.sm{min-height:36px;padding:0 12px;font-size:14px}
+.btn.danger,.btn.danger:hover{background:#b3261e;border-color:#b3261e;color:#fff}
+.files-page{max-width:1000px}
+table.files td{vertical-align:middle}
+table.files .num{text-align:right;white-space:nowrap}
+table.files th:nth-child(2),table.files th:nth-child(3){text-align:right}
+table.files .acts{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap}
+table.files a{color:var(--ink);text-decoration:none}
+table.files td a.btn.primary{color:#fff}
+.empty{background:var(--bar);border:1px dashed var(--line);border-radius:14px;padding:24px;text-align:center}
+.empty p{margin:0 auto 14px}
+.sig-saved.big .s{height:auto;display:grid;gap:8px;padding:12px;cursor:default;justify-items:center}
+.sig-saved.big img{height:70px;object-fit:contain}
+.msg:empty{display:none}
+@media (max-width:600px){table.files .num{text-align:start}table.files .acts{justify-content:flex-start}.stack td.acts{padding-inline-start:0}.stack td.acts::before{display:none}}
+@media (max-width:380px){[data-account-lite]{display:none}}

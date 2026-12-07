@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My files · ExactPDFEdit</title>
+<meta name="claude:search" content="The ExactPDFEdit My files page: a list of the PDFs a signed-in user saved from the editor, with Open, Download and Delete, and their saved signatures. Same dark graphite and red design as the rest of the site.">
+<meta name="description" content="Your saved PDFs and signatures on ExactPDFEdit.">
+<link rel="canonical" href="https://exactpdfedit.com/files.html">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="assets/theme.js"></script>
+<link rel="stylesheet" href="assets/account.css">
+<link rel="stylesheet" href="assets/site.css">
+<meta name="robots" content="noindex">
+<script src="vendor/supabase-2.119.2.js"></script>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="index.html" aria-label="ExactPDFEdit home"><b>T</b><span>Exact<i>PDF</i>Edit</span></a>
+    <nav class="nav" aria-label="Main">
+      <a href="index.html#features">Features</a><a href="index.html#languages">Languages</a><a href="index.html#faq">FAQ</a><a href="privacy.html">Privacy</a>
+    </nav>
+    <span class="grow"></span>
+    <div data-account></div>
+    <button class="icon" data-theme-toggle aria-label="Switch to light mode">
+      <svg class="i sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      <svg class="i moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z"/></svg>
+    </button>
+    <a class="btn primary" href="editor.html">Open the editor</a>
+  </div>
+</header>
+<main class="doc files-page">
+  <div id="view"><p class="muted">Loading…</p></div>
+</main>
+<footer>
+  <div class="wrap">
+    <div class="cols">
+      <div><a class="brand" href="index.html"><b>T</b><span>Exact<i>PDF</i>Edit</span></a><p class="muted" style="margin:12px 0 0;max-width:36ch">Edit the text already in your PDF, free, right in your browser.</p></div>
+      <div><h4>Product</h4><ul><li><a href="editor.html">Editor</a></li><li><a href="index.html#features">Features</a></li><li><a href="index.html#languages">Languages</a></li><li><a href="index.html#faq">FAQ</a></li></ul></div>
+      <div><h4>Legal</h4><ul><li><a href="privacy.html">Privacy</a></li><li><a href="terms.html">Terms</a></li><li><a href="licenses.html">Open-source licenses</a></li></ul></div>
+      <div><h4>Contact</h4><ul><li><a href="mailto:hello@exactpdfedit.com">hello@exactpdfedit.com</a></li></ul></div>
+    </div>
+    <div class="fine"><span>© 2026 ExactPDFEdit</span><span>Free PDF text editing in your browser.</span></div>
+  </div>
+</footer>
+<script type="module">
+import { sb, onUser, mountAccount, niceError, esc, fmtSize, fmtDate, listSignatures, deleteSignature, deleteDocument } from "./assets/auth.js";
+mountAccount(document.querySelector("[data-account]"));
+const view = document.getElementById("view");
+let me = null;
+async function render() {
+  if (!sb) { view.innerHTML = `<h1>My files</h1><p class="lede">Accounts are only available on exactpdfedit.com.</p>`; return; }
+  if (!me) {
+    view.innerHTML = `<h1>My files</h1><p class="lede">Sign in to see the PDFs and signatures saved in your account.</p><p><a class="btn primary" href="account.html?next=files.html">Sign in</a></p>`;
+    return;
+  }
+  view.innerHTML = `<h1>My files</h1>
+    <p class="lede">PDFs you saved from the editor. Open one to keep editing; saving again updates it.</p>
+    <div class="msg" role="status" aria-live="polite"></div>
+    <div id="docs"><p class="muted">Loading…</p></div>
+    <h2 id="signatures">My signatures</h2>
+    <p>Signatures you saved with <b>Sign</b> in the editor.</p>
+    <div id="sigs"><p class="muted">Loading…</p></div>`;
+  const msg = view.querySelector(".msg");
+  const fail = (e) => { msg.className = "msg af-msg err"; msg.textContent = niceError(e); };
+  try {
+    const { data, error } = await sb.from("documents").select("*").order("updated_at", { ascending: false });
+    if (error) throw error;
+    const box = view.querySelector("#docs");
+    if (!data.length) box.innerHTML = `<div class="empty"><p>No saved PDFs yet. Open a PDF in the editor and press <b>Save</b>.</p><a class="btn primary" href="editor.html">Open the editor</a></div>`;
+    else {
+      box.innerHTML = `<table class="stack files"><thead><tr><th>Name</th><th>Pages</th><th>Size</th><th>Last saved</th><th><span class="sr">Actions</span></th></tr></thead><tbody>${data.map((d, i) => `
+        <tr><td data-l="Name"><a href="editor.html?doc=${encodeURIComponent(d.id)}"><b>${esc(d.name)}</b></a></td><td data-l="Pages" class="num">${d.pages ?? ""}</td><td data-l="Size" class="num">${fmtSize(d.size_bytes)}</td><td data-l="Last saved">${fmtDate(d.updated_at)}</td>
+        <td data-l="" class="acts"><a class="btn sm primary" href="editor.html?doc=${encodeURIComponent(d.id)}">Open</a><button class="btn sm" data-dl="${i}">Download</button><button class="btn sm" data-del="${i}">Delete</button></td></tr>`).join("")}</tbody></table>`;
+      box.querySelectorAll("[data-dl]").forEach((b) => (b.onclick = async () => {
+        const d = data[+b.dataset.dl];
+        const { data: s, error } = await sb.storage.from("documents").createSignedUrl(d.path, 120, { download: d.name });
+        if (error) return fail(error);
+        location.href = s.signedUrl;
+      }));
+      box.querySelectorAll("[data-del]").forEach((b) => (b.onclick = async () => {
+        const d = data[+b.dataset.del];
+        if (b.dataset.sure !== "1") { b.dataset.sure = "1"; b.textContent = "Delete for good?"; b.classList.add("danger"); setTimeout(() => { b.dataset.sure = ""; b.textContent = "Delete"; b.classList.remove("danger"); }, 4000); return; }
+        try { await deleteDocument(d); render(); } catch (e) { fail(e); }
+      }));
+    }
+  } catch (e) { view.querySelector("#docs").innerHTML = ""; fail(e); }
+  try {
+    const list = await listSignatures();
+    const box = view.querySelector("#sigs");
+    if (!list.length) box.innerHTML = `<p class="muted">No saved signatures yet.</p>`;
+    else {
+      box.innerHTML = `<div class="sig-saved big">${list.map((s, i) => `<div class="s"><img alt="${esc(s.label)}" src="${esc(s.url)}"><button class="btn sm" data-sdel="${i}">Delete</button></div>`).join("")}</div>`;
+      box.querySelectorAll("[data-sdel]").forEach((b) => (b.onclick = async () => {
+        if (b.dataset.sure !== "1") { b.dataset.sure = "1"; b.textContent = "Sure?"; b.classList.add("danger"); return; }
+        try { await deleteSignature(list[+b.dataset.sdel]); render(); } catch (e) { fail(e); }
+      }));
+    }
+  } catch (e) { view.querySelector("#sigs").innerHTML = ""; fail(e); }
+  if (location.hash === "#signatures") document.getElementById("signatures")?.scrollIntoView();
+}
+let last;
+if (sb) onUser((u) => { const id = u?.id || null; if (id === last && view.dataset.done) return; last = id; view.dataset.done = "1"; me = u; render(); }); else render();
+</script>
+</body>
+</html>

@@ -1,0 +1,190 @@
+// ExactPDFEdit accounts: Supabase client, header account menu, and the sign-in form.
+// Needs vendor/supabase-2.119.2.js loaded first (it defines window.supabase).
+import { SUPABASE_URL, SUPABASE_KEY } from "./config.js";
+
+export const sb = window.supabase
+  ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } })
+  : null;
+
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+export { esc };
+
+let current = null;
+const listeners = new Set();
+export function onUser(fn) { listeners.add(fn); fn(current); return () => listeners.delete(fn); }
+export const user = () => current;
+
+if (sb) {
+  sb.auth.onAuthStateChange((event, session) => {
+    current = session?.user || null;
+    // run outside the auth callback: Supabase calls made inside it can deadlock
+    setTimeout(() => { for (const fn of listeners) fn(current, event); }, 0);
+  });
+}
+
+// Friendlier wording for the errors people actually hit.
+export function niceError(e) {
+  const m = (e && (e.message || e.error_description || e.msg)) || String(e);
+  if (/Invalid login credentials/i.test(m)) return "That email and password don't match. Check them or reset your password.";
+  if (/Email not confirmed/i.test(m)) return "Please confirm your email first. We sent you a link when you signed up.";
+  if (/User already registered/i.test(m)) return "There is already an account with this email. Sign in instead.";
+  if (/Password should be at least/i.test(m)) return "Use a password of at least 8 characters.";
+  if (/rate limit|too many/i.test(m)) return "Too many attempts. Please wait a minute and try again.";
+  if (/limit_reached/i.test(m)) return m.replace(/^.*limit_reached:\s*/, "You've reached the limit: ").replace(/items here/, "items. Delete some to add more.");
+  if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return "Can't reach the server. Check your connection and try again.";
+  return m;
+}
+
+// ---------- header account button ----------
+// Put <div data-account></div> in a header; this fills it.
+export function mountAccount(root, { next } = {}) {
+  if (!root) return;
+  const here = next || location.pathname.split("/").pop() + location.search;
+  const render = (u) => {
+    if (!sb) { root.innerHTML = ""; return; }
+    if (!u) {
+      root.innerHTML = `<a class="acct-in" href="account.html?next=${encodeURIComponent(here)}">Sign in</a>`;
+      return;
+    }
+    const name = u.user_metadata?.display_name || u.email || "Account";
+    root.innerHTML = `<div class="acct">
+      <button class="acct-btn" aria-haspopup="menu" aria-expanded="false" title="${esc(u.email)}"><span class="av">${esc(name.trim()[0] || "?").toUpperCase()}</span><span class="acct-name">${esc(name)}</span></button>
+      <div class="acct-menu" role="menu" hidden>
+        <div class="acct-who">${esc(u.email)}</div>
+        <a role="menuitem" href="files.html">My files</a>
+        <a role="menuitem" href="files.html#signatures">My signatures</a>
+        <a role="menuitem" href="account.html">Account settings</a>
+        <button role="menuitem" data-signout>Sign out</button>
+      </div></div>`;
+    const btn = root.querySelector(".acct-btn"), menu = root.querySelector(".acct-menu");
+    const close = () => { menu.hidden = true; btn.setAttribute("aria-expanded", "false"); };
+    btn.onclick = (e) => { e.stopPropagation(); menu.hidden = !menu.hidden; btn.setAttribute("aria-expanded", String(!menu.hidden)); };
+    document.addEventListener("click", (e) => { if (!root.contains(e.target)) close(); });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
+    root.querySelector("[data-signout]").onclick = async () => { await sb.auth.signOut(); close(); };
+  };
+  onUser(render);
+}
+
+// ---------- sign-in / sign-up / reset form ----------
+// Renders into el. onDone(user) runs after a successful sign-in.
+export function authForm(el, { onDone, startWith = "signin" } = {}) {
+  let tab = startWith;
+  const draw = (msg = "", kind = "") => {
+    const t = {
+      signin: { h: "Sign in", btn: "Sign in" },
+      signup: { h: "Create a free account", btn: "Create account" },
+      reset: { h: "Reset your password", btn: "Send reset link" },
+    }[tab];
+    el.innerHTML = `
+      <div class="af-tabs" role="tablist">
+        <button role="tab" aria-selected="${tab === "signin"}" data-tab="signin">Sign in</button>
+        <button role="tab" aria-selected="${tab === "signup"}" data-tab="signup">Create account</button>
+      </div>
+      <form class="af" novalidate>
+        ${tab === "reset" ? `<h2 class="af-h">${t.h}</h2>` : ""}
+        ${tab === "signup" ? `<label>Name <input name="name" autocomplete="name" maxlength="60" placeholder="What should we call you?"></label>` : ""}
+        <label>Email <input name="email" type="email" autocomplete="email" required></label>
+        ${tab !== "reset" ? `<label>Password <input name="password" type="password" autocomplete="${tab === "signup" ? "new-password" : "current-password"}" minlength="8" required></label>` : ""}
+        ${tab === "signup" ? `<p class="af-note">At least 8 characters. By creating an account you agree to the <a href="terms.html">terms</a> and <a href="privacy.html">privacy policy</a>.</p>` : ""}
+        <div class="af-msg ${kind}" role="status" aria-live="polite">${esc(msg)}</div>
+        <button class="btn primary af-go" type="submit">${t.btn}</button>
+        ${tab === "signin" ? `<button type="button" class="af-link" data-tab="reset">Forgot your password?</button>` : ""}
+        ${tab === "reset" ? `<button type="button" class="af-link" data-tab="signin">Back to sign in</button>` : ""}
+      </form>`;
+    el.querySelectorAll("[data-tab]").forEach((b) => (b.onclick = () => { tab = b.dataset.tab; draw(); }));
+    const f = el.querySelector("form");
+    f.onsubmit = async (e) => {
+      e.preventDefault();
+      const email = f.email.value.trim(), pw = f.password?.value || "";
+      const say = (m, k = "err") => { const d = el.querySelector(".af-msg"); d.textContent = m; d.className = "af-msg " + k; };
+      if (!/^\S+@\S+\.\S+$/.test(email)) return say("Please enter a valid email address.");
+      if (tab !== "reset" && pw.length < 8) return say("Use a password of at least 8 characters.");
+      const go = f.querySelector(".af-go"); go.disabled = true; say("One moment…", "");
+      try {
+        if (tab === "signin") {
+          const { data, error } = await sb.auth.signInWithPassword({ email, password: pw });
+          if (error) throw error;
+          onDone && onDone(data.user);
+          say("Signed in.", "ok");
+        } else if (tab === "signup") {
+          const { data, error } = await sb.auth.signUp({
+            email, password: pw,
+            options: { data: { display_name: f.name.value.trim() || undefined }, emailRedirectTo: new URL("account.html", location.href).href },
+          });
+          if (error) throw error;
+          if (data.session) { onDone && onDone(data.user); say("Account created. You're signed in.", "ok"); }
+          else { tab = "signin"; draw("Check your inbox: we sent a link to confirm your email. Then sign in here.", "ok"); }
+        } else {
+          const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: new URL("account.html", location.href).href });
+          if (error) throw error;
+          say("If that email has an account, a reset link is on its way.", "ok");
+        }
+      } catch (err) { say(niceError(err)); }
+      finally { go.disabled = false; }
+    };
+  };
+  if (!sb) { el.innerHTML = `<p class="af-msg err">Accounts can't load here. Please try again on exactpdfedit.com.</p>`; return; }
+  draw();
+}
+
+// ---------- small helpers used by files and editor ----------
+export const fmtSize = (n) => (n < 1024 ? n + " B" : n < 1048576 ? (n / 1024).toFixed(0) + " KB" : (n / 1048576).toFixed(1) + " MB");
+export const fmtDate = (s) => new Date(s).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+
+export async function listSignatures() {
+  const { data, error } = await sb.from("signatures").select("id,label,kind,path,created_at").order("created_at", { ascending: false });
+  if (error) throw error;
+  if (!data.length) return [];
+  const { data: urls } = await sb.storage.from("signatures").createSignedUrls(data.map((d) => d.path), 3600);
+  return data.map((d, i) => ({ ...d, url: urls?.[i]?.signedUrl || "" }));
+}
+export async function saveSignature(blob, { label = "Signature", kind = "draw" } = {}) {
+  const u = current; if (!u) throw new Error("Please sign in first.");
+  const id = crypto.randomUUID(), path = `${u.id}/${id}.png`;
+  const up = await sb.storage.from("signatures").upload(path, blob, { contentType: "image/png", upsert: false });
+  if (up.error) throw up.error;
+  const { error } = await sb.from("signatures").insert({ id, label, kind, path });
+  if (error) { await sb.storage.from("signatures").remove([path]); throw error; }
+  return id;
+}
+export async function deleteSignature(s) {
+  const { error } = await sb.from("signatures").delete().eq("id", s.id);
+  if (error) throw error;
+  await sb.storage.from("signatures").remove([s.path]);
+}
+export async function deleteDocument(d) {
+  const { error } = await sb.from("documents").delete().eq("id", d.id);
+  if (error) throw error;
+  await sb.storage.from("documents").remove([d.path]);
+}
+// Save (or overwrite) a PDF. Returns the row.
+export async function saveDocument(bytes, { id, name, pages } = {}) {
+  const u = current; if (!u) throw new Error("Please sign in first.");
+  const blob = new Blob([bytes], { type: "application/pdf" });
+  if (id) {
+    const { data: row, error: e1 } = await sb.from("documents").select("id,path").eq("id", id).maybeSingle();
+    if (e1) throw e1;
+    if (row) {
+      const up = await sb.storage.from("documents").upload(row.path, blob, { contentType: "application/pdf", upsert: true });
+      if (up.error) throw up.error;
+      const { data, error } = await sb.from("documents").update({ name, size_bytes: bytes.length, pages, updated_at: new Date().toISOString() }).eq("id", id).select().single();
+      if (error) throw error;
+      return data;
+    }
+  }
+  const nid = crypto.randomUUID(), path = `${u.id}/${nid}.pdf`;
+  const up = await sb.storage.from("documents").upload(path, blob, { contentType: "application/pdf", upsert: false });
+  if (up.error) throw up.error;
+  const { data, error } = await sb.from("documents").insert({ id: nid, name, path, size_bytes: bytes.length, pages }).select().single();
+  if (error) { await sb.storage.from("documents").remove([path]); throw error; }
+  return data;
+}
+export async function loadDocument(id) {
+  const { data: row, error } = await sb.from("documents").select("*").eq("id", id).maybeSingle();
+  if (error) throw error;
+  if (!row) throw new Error("This file isn't in your account any more.");
+  const dl = await sb.storage.from("documents").download(row.path);
+  if (dl.error) throw dl.error;
+  return { row, bytes: new Uint8Array(await dl.data.arrayBuffer()) };
+}

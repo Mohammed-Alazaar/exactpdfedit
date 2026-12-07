@@ -11,6 +11,7 @@ function toast(msg, ms = 3200) {
 const dlCap = (window.claude && window.claude.use) ? window.claude.use("downloads").catch(() => null) : Promise.resolve(null);
 
 let mupdf, Engine, EngineMod, ed = null, fileName = "document.pdf";
+const EPE = (window.EPE = window.EPE || { docId: null });
 let complexReady = null;
 // Arabic / RTL support is loaded on first need: HarfBuzz shaper + Noto Arabic fonts (~1.6 MB)
 // fonts for other writing systems are fetched only when such letters are typed
@@ -74,6 +75,7 @@ async function boot() {
     lab.textContent = "Ready. Drop a PDF anywhere on this page.";
     bar.parentElement.classList.add("hide");
     window.__ready = true;
+    window.dispatchEvent(new Event("epe-ready"));
     if (location.hash === "#sample") { $("#sample").click(); }
   } catch (e) {
     console.error(e);
@@ -83,7 +85,7 @@ async function boot() {
 boot();
 
 // ---------- open ----------
-async function openBytes(bytes, name) {
+async function openBytes(bytes, name, docId = null) {
   if (!Engine) { toast("Still loading the engine, one moment…"); return; }
   try {
     ed = new Engine.Editor(bytes);
@@ -92,6 +94,7 @@ async function openBytes(bytes, name) {
     toast("Couldn't open this file: " + (e.message || e)); return;
   }
   fileName = name || "document.pdf";
+  EPE.docId = docId;
   $("#drop").classList.add("hide");
   $("#dl").disabled = false;
   closeEditor(false); select(null);
@@ -974,15 +977,25 @@ const _build = buildPages;
 buildPages = function () { _build(); zoom = 1; fitWidth(); }; // eslint-disable-line no-func-assign
 
 // ---------- download ----------
+function buildBytes() {
+  closeEditor(true);
+  let bytes = ed.save();
+  // shrink: keep only the glyphs actually used (matters after Arabic edits, which embed a full font)
+  try { const copy = new mupdf.PDFDocument(bytes); copy.subsetFonts(); bytes = copy.saveToBuffer("garbage=compact,compress").asUint8Array().slice(); } catch (_) {}
+  return bytes;
+}
+// small API for the account features (assets/editor-cloud.js)
+Object.assign(EPE, {
+  startImage, buildBytes, openBytes, toast,
+  hasDoc: () => !!ed, ready: () => !!Engine,
+  fileName: () => fileName, setFileName: (n) => { fileName = n; },
+  pageCount: () => (ed ? ed.pageCount() : 0),
+});
 $("#dl").onclick = async () => {
   if (!ed) return;
   closeEditor(true);
   let bytes;
-  try {
-    bytes = ed.save();
-    // shrink: keep only the glyphs actually used (matters after Arabic edits, which embed a full font)
-    try { const copy = new mupdf.PDFDocument(bytes); copy.subsetFonts(); bytes = copy.saveToBuffer("garbage=compact,compress").asUint8Array().slice(); } catch (_) {}
-  } catch (e) { toast("Couldn't build the PDF: " + (e.message || e)); return; }
+  try { bytes = buildBytes(); } catch (e) { toast("Couldn't build the PDF: " + (e.message || e)); return; }
   const name = fileName.replace(/\.pdf$/i, "") + "-edited.pdf";
   const cap = await dlCap;
   if (cap) {
