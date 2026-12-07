@@ -1,0 +1,1045 @@
+// app.js — UI for the PDF text editor prototype.
+const $ = (s) => document.querySelector(s);
+const toastEl = $("#toast");
+let toastT;
+function toast(msg, ms = 3200) {
+  toastEl.textContent = msg; toastEl.classList.add("show");
+  clearTimeout(toastT); toastT = setTimeout(() => toastEl.classList.remove("show"), ms);
+}
+
+// downloads capability (inside Claude artifacts); plain <a download> elsewhere
+const dlCap = (window.claude && window.claude.use) ? window.claude.use("downloads").catch(() => null) : Promise.resolve(null);
+
+let mupdf, Engine, EngineMod, ed = null, fileName = "document.pdf";
+let complexReady = null;
+// Arabic / RTL support is loaded on first need: HarfBuzz shaper + Noto Arabic fonts (~1.6 MB)
+// fonts for other writing systems are fetched only when such letters are typed
+let cxFiles = null, cjkMaps = null;
+const fontUrl = (k) => (/^(sc|kr)-/.test(k) ? `fonts/cjk/${k}.ttf` : `fonts/x/${k}.ttf`);
+async function ensureComplex(text) {
+  await ensureComplexBase();
+  if (!text) return true;
+  if (EngineMod.CJK_RE.test(text) && !cjkMaps) {
+    const [a, b] = await Promise.all(["fonts/cjk/sc-map.json", "fonts/cjk/kr-map.json"].map((u) => fetch(u).then((r) => { if (!r.ok) throw new Error(u); return r.json(); })));
+    EngineMod.setCjkMap(a, b); cjkMaps = true;
+  }
+  const need = EngineMod.fontKeysFor(text).filter((k) => !cxFiles[k]);
+  if (need.length) toast("Loading fonts for this language…", 2500);
+  await Promise.all(need.map(async (k) => { const r = await fetch(fontUrl(k)); if (!r.ok) throw new Error("font " + k); cxFiles[k] = new Uint8Array(await r.arrayBuffer()); }));
+  return true;
+}
+function ensureComplexBase() {
+  if (!complexReady) complexReady = (async () => {
+    const hb = await import("./hb/index.mjs");
+    const keys = ["naskh-400", "naskh-700", "sans-400", "sans-700"];
+    const files = {};
+    await Promise.all(keys.map(async (k) => { const r = await fetch(`fonts/ar-${k}.ttf`); if (!r.ok) throw new Error("font " + k); files[k] = new Uint8Array(await r.arrayBuffer()); }));
+    // Liberation fonts (Turkish and other extended Latin letters): same widths as Arial / Times New Roman / Courier New
+    await Promise.all([...Object.values(EngineMod.LIB_FOR), "DejaVuSans"].map(async (k) => { const r = await fetch(`fonts/lat/${k}.ttf`); if (!r.ok) throw new Error("font " + k); files[k] = new Uint8Array(await r.arrayBuffer()); }));
+    cxFiles = files;
+    EngineMod.installComplexText(Engine.Editor, mupdf, hb, files);
+    return true;
+  })().catch((e) => { complexReady = null; throw e; });
+  return complexReady;
+}
+const needsComplex = (t) => EngineMod && EngineMod.needsShaping(t);
+let zoom = 1, mode = "edit", pendingImage = null;
+let pages = [];           // {el, canvas, ov, w, h, x0, y0, data, rendered, dirty}
+let sel = null;           // {p, kind:'run'|'img', item}
+let editing = null;       // {box, commit, cancel}
+const dpr = () => Math.min(window.devicePixelRatio || 1, 2);
+
+// ---------- boot: load the WASM engine with progress ----------
+async function boot() {
+  const bar = $("#pbar"), lab = $("#loading");
+  try {
+    const res = await fetch("mupdf-wasm.wasm");
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const total = +res.headers.get("content-length") || 10416688;
+    const reader = res.body.getReader();
+    const chunks = []; let got = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value); got += value.length;
+      bar.style.width = Math.min(100, (got / total) * 100).toFixed(1) + "%";
+      lab.textContent = `Loading the editing engine… ${(got / 1048576).toFixed(1)} of ${(total / 1048576).toFixed(1)} MB (one time)`;
+    }
+    const bin = new Uint8Array(got); let o = 0;
+    for (const c of chunks) { bin.set(c, o); o += c.length; }
+    globalThis.$libmupdf_wasm_Module = { wasmBinary: bin };
+    mupdf = await import("./mupdf.js");
+    EngineMod = await import("./engine.js");
+    Engine = EngineMod.createEngine(mupdf);
+    lab.textContent = "Ready. Drop a PDF anywhere on this page.";
+    bar.parentElement.classList.add("hide");
+    window.__ready = true;
+    if (location.hash === "#sample") { $("#sample").click(); }
+  } catch (e) {
+    console.error(e);
+    lab.textContent = "The editing engine could not load in this browser (" + e.message + "). Try a recent Chrome, Edge, Firefox or Safari.";
+  }
+}
+boot();
+
+// ---------- open ----------
+async function openBytes(bytes, name) {
+  if (!Engine) { toast("Still loading the engine, one moment…"); return; }
+  try {
+    ed = new Engine.Editor(bytes);
+    try { ed.doc.enableJournal(); } catch (_) {}
+  } catch (e) {
+    toast("Couldn't open this file: " + (e.message || e)); return;
+  }
+  fileName = name || "document.pdf";
+  $("#drop").classList.add("hide");
+  $("#dl").disabled = false;
+  closeEditor(false); select(null);
+  buildPages();
+  updateUndo();
+  toast(`Opened ${fileName} · ${ed.pageCount()} page${ed.pageCount() > 1 ? "s" : ""}. Click any text to edit it.`);
+}
+async function openFile(f) {
+  if (!f) return;
+  if (!/pdf$/i.test(f.type) && !/\.pdf$/i.test(f.name)) { toast("Please choose a PDF file."); return; }
+  openBytes(new Uint8Array(await f.arrayBuffer()), f.name);
+}
+$("#file").onchange = (e) => { openFile(e.target.files[0]); e.target.value = ""; };
+$("#file2").onchange = (e) => { openFile(e.target.files[0]); e.target.value = ""; };
+$("#sample").onclick = async () => {
+  if (!Engine) { toast("Still loading the engine, one moment…"); return; }
+  const r = await fetch("sample.pdf"); openBytes(new Uint8Array(await r.arrayBuffer()), "sample-invoice.pdf");
+};
+$("#sampleAr").onclick = async () => {
+  if (!Engine) { toast("Still loading the engine, one moment…"); return; }
+  ensureComplex().catch(() => {});
+  const r = await fetch("sample-ar.pdf"); openBytes(new Uint8Array(await r.arrayBuffer()), "sample-arabic-invoice.pdf");
+};
+const drop = $("#drop");
+window.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.add("over"); });
+window.addEventListener("dragleave", (e) => { if (!e.relatedTarget) drop.classList.remove("over"); });
+window.addEventListener("drop", (e) => {
+  e.preventDefault(); drop.classList.remove("over");
+  const f = e.dataTransfer.files[0];
+  if (!f) return;
+  if (/^image\//.test(f.type) && ed) { startImage(f); return; }
+  openFile(f);
+});
+
+// ---------- pages ----------
+const io = new IntersectionObserver((ents) => {
+  for (const en of ents) if (en.isIntersecting) { const p = pages[+en.target.dataset.i]; if (!p.rendered || p.dirty) renderPage(p); }
+}, { root: $("#scroller"), rootMargin: "800px 0px" });
+
+function buildPages() {
+  io.disconnect();
+  const host = $("#pages"); host.textContent = "";
+  pages = [];
+  const n = ed.pageCount();
+  for (let i = 0; i < n; i++) {
+    const s = ed.pageSize(i);
+    const el = document.createElement("div");
+    el.className = "page"; el.dataset.i = i;
+    const no = document.createElement("div"); no.className = "pno";
+    no.append(`Page ${i + 1} of ${n}`);
+    const addb = document.createElement("button"); addb.textContent = "+ Page after"; addb.title = "Insert a blank page after this one";
+    addb.onclick = () => addPageAfter(i); no.append(addb);
+    if (n > 1) { const delb = document.createElement("button"); delb.textContent = "Delete page"; delb.title = "Delete this page (Undo brings it back)"; delb.onclick = () => removePage(i); no.append(delb); }
+    const canvas = document.createElement("canvas");
+    const ov = document.createElement("div"); ov.className = "ov";
+    el.append(no, canvas, ov); host.append(el);
+    const p = { i, el, canvas, ov, w: s.w, h: s.h, x0: s.x0, y0: s.y0, rendered: false, dirty: false, data: null };
+    pages.push(p);
+    sizePage(p);
+    bindOverlay(p);
+    io.observe(el);
+  }
+}
+function sizePage(p) { p.el.style.width = p.w * zoom + "px"; p.el.style.height = p.h * zoom + "px"; }
+
+async function renderPage(p) {
+  const scale = zoom * dpr();
+  const r = ed.render(p.i, scale);
+  const bmp = await createImageBitmap(new Blob([r.png], { type: "image/png" }));
+  p.canvas.width = r.width; p.canvas.height = r.height;
+  const ctx = p.canvas.getContext("2d", { willReadFrequently: true });
+  ctx.drawImage(bmp, 0, 0);
+  p.scale = scale; p.rendered = true; p.dirty = false;
+  p.data = ed.extract(p.i);
+  if (p.data.runs.some((r) => r.rtl)) ensureComplex().catch(() => {});
+  drawOverlay(p);
+}
+// which page is mostly on screen
+function currentPage() {
+  const sc = $("#scroller").getBoundingClientRect();
+  let best = 0, bv = -1;
+  pages.forEach((p, k) => { const r = p.el.getBoundingClientRect(); const v = Math.min(r.bottom, sc.bottom) - Math.max(r.top, sc.top); if (v > bv) { bv = v; best = k; } });
+  return best;
+}
+function rebuildPages(scrollTo) {
+  closeEditor(false); select(null);
+  _build();
+  if (scrollTo !== undefined && pages[scrollTo]) pages[scrollTo].el.scrollIntoView({ block: "start" });
+  updateUndo();
+}
+function pageOp(label, fn, msg, scrollTo) {
+  closeEditor(true);
+  let r;
+  try { try { ed.doc.beginOperation(label); } catch (_) {} r = fn(); try { ed.doc.endOperation(); } catch (_) {} }
+  catch (e) { try { ed.doc.abandonOperation(); } catch (_) {} console.error(e); toast("That didn't work: " + (e.message || e)); return; }
+  rebuildPages(typeof scrollTo === "function" ? scrollTo(r) : scrollTo);
+  toast(msg);
+}
+function addPageAfter(i) { if (!ed) { toast("Open a PDF first."); return; } pageOp("Add page", () => ed.addBlankPage(i), `Blank page added as page ${i + 2}. Use Add text or Add image to fill it.`, (k) => k); }
+function removePage(i) { pageOp("Delete page", () => ed.deletePage(i), `Page ${i + 1} deleted. Undo brings it back.`, Math.max(0, i - 1)); }
+$("#tPage").onclick = () => addPageAfter(pages.length ? currentPage() : 0);
+
+function rerender(p) { p.dirty = true; return renderPage(p); }
+function rerenderAll() { for (const p of pages) { p.dirty = true; } for (const p of pages) if (isNear(p)) renderPage(p); }
+function isNear(p) { const r = p.el.getBoundingClientRect(); return r.bottom > -800 && r.top < innerHeight + 800; }
+
+function drawOverlay(p) {
+  p.ov.textContent = "";
+  const Z = zoom;
+  for (const img of p.data.images) {
+    const d = document.createElement("div"); d.className = "img";
+    place(d, p, img.bbox); d.title = "Image · click to select";
+    d.addEventListener("pointerdown", (e) => {
+      if (mode !== "edit" || e.button > 0) return;
+      e.stopPropagation(); e.preventDefault();
+      closeEditor(true); select({ p, kind: "img", item: img });
+      if (tf) startGesture(e, "move");
+    });
+    d.addEventListener("click", (e) => e.stopPropagation());
+    p.ov.append(d);
+  }
+  for (const b of p.data.boxes || []) {
+    const d = document.createElement("div"); d.className = "tbox";
+    place(d, p, [b.bbox[0] - 2, b.bbox[1] - 2, b.bbox[2] + 2, b.bbox[3] + 2]);
+    d.dataset.t = b.meta.text; d.title = "Text box · click to edit, drag to move";
+    bindBoxPointer(p, b, d);
+    p.ov.append(d);
+  }
+  for (const run of p.data.runs) {
+    const d = document.createElement("div"); d.className = "run" + (run.editable ? "" : " ro");
+    place(d, p, [run.bbox[0] - 1, run.bbox[1] - 1, run.bbox[2] + 1, run.bbox[3] + 1]);
+    d.dataset.t = run.text;
+    d.title = run.editable ? `${run.fontLabel}, ${round(run.size)} pt` : "Rotated text can't be edited yet";
+    bindRunPointer(p, run, d);
+    p.ov.append(d);
+  }
+  void Z;
+}
+function place(d, p, b) {
+  d.style.left = (b[0] - p.x0) * zoom + "px"; d.style.top = (b[1] - p.y0) * zoom + "px";
+  d.style.width = Math.max(4, (b[2] - b[0]) * zoom) + "px"; d.style.height = Math.max(4, (b[3] - b[1]) * zoom) + "px";
+}
+const round = (v) => Math.round(v * 10) / 10;
+
+// ---------- selection & inspector ----------
+function select(s) {
+  document.querySelectorAll(".sel").forEach((x) => x.classList.remove("sel"));
+  removeFrame();
+  sel = s;
+  const box = $("#insp");
+  if (!s) { box.classList.add("hide"); box.textContent = ""; return; }
+  box.classList.remove("hide");
+  box.textContent = "";
+  if (s.kind === "img") imageInspector(box, s);
+  else if (s.kind === "box") boxInspector(box, s);
+  else textInspector(box, s);
+}
+function el(tag, props = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === "style") Object.assign(e.style, v);
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else if (k in e) e[k] = v; else e.setAttribute(k, v);
+  }
+  e.append(...kids.filter((k) => k !== null && k !== undefined));
+  return e;
+}
+// toolbar buttons must not steal focus from an open text box
+function tbtn(label, title, fn, on) {
+  const b = el("button", { className: "tb" + (on ? " on" : ""), title, type: "button", onmousedown: (e) => e.preventDefault(), onclick: fn });
+  b.innerHTML = label; b.setAttribute("aria-label", title); if (on !== undefined) b.setAttribute("aria-pressed", on ? "true" : "false");
+  return b;
+}
+const fld = (label, ...kids) => el("label", { className: "fld" }, el("span", {}, label), ...kids);
+
+function textInspector(box, s) {
+  const r = s.item, p = s.p;
+  const st = ed.styleOf(r);
+  const fam = s.family || "original";
+  box.append(el("h2", {}, "Selected text"));
+  // font family
+  const famSel = el("select", { title: "Font", onchange: () => restyle(p, r, { family: famSel.value }, "Change font") });
+  famSel.append(el("option", { value: "original" }, "Original: " + r.fontLabel),
+    el("option", { value: "Helvetica" }, "Sans (Helvetica)"), el("option", { value: "Times" }, "Serif (Times)"), el("option", { value: "Courier" }, "Mono (Courier)"));
+  famSel.value = fam;
+  const size = el("input", { type: "number", min: 4, max: 200, step: 0.5, value: round(r.size), title: "Font size (pt)",
+    onchange: () => { const v = Math.max(4, Math.min(200, +size.value || r.size)); if (Math.abs(v - r.size) > 0.04) restyle(p, r, { size: v }, "Change size"); } });
+  const col = el("input", { type: "color", value: cssColor(r.color), title: "Text colour",
+    onchange: () => restyle(p, r, { color: [1, 3, 5].map((k) => parseInt(col.value.substr(k, 2), 16) / 255) }, "Change colour") });
+  const al = r.align || "left";
+  const row1 = el("div", { className: "tbrow" },
+    tbtn("<b>B</b>", "Bold", () => restyle(p, r, { bold: !st.bold }, "Bold"), st.bold),
+    tbtn("<i style='font-family:serif'>I</i>", "Italic", () => restyle(p, r, { italic: !st.italic }, "Italic"), st.italic),
+    el("span", { className: "gap" }),
+    tbtn(ico("al"), "Align left", () => restyle(p, r, { align: "left" }, "Align"), al === "left"),
+    tbtn(ico("ac"), "Centre", () => restyle(p, r, { align: "center" }, "Align"), al === "center"),
+    tbtn(ico("ar"), "Align right", () => restyle(p, r, { align: "right" }, "Align"), al === "right"));
+  box.append(fld("Font", famSel), el("div", { className: "two" }, fld("Size (pt)", size), fld("Colour", col)), row1);
+  const ed1 = btn("Edit text", () => { const d = runEl(p, r); if (d) openRunEditor(p, r, d); });
+  const del = btn("Delete", () => { closeEditor(false); doOp(p, "Delete text", () => ed.deleteRun(p.i, r), "Text removed."); });
+  del.classList.add("danger");
+  box.append(el("div", { className: "tbrow acts" }, ed1, del));
+  box.append(el("p", { className: "muted hint" }, "Drag the line to move it. Alignment sets which edge stays put when the text gets longer or shorter."));
+  if (s.result) box.append(el("div", { className: "status " + (s.result.mode === "original" ? "ok" : "warn") }, s.result.msg));
+}
+function ico(k) {
+  const d = { al: "M4 6h16M4 10h10M4 14h16M4 18h10", ac: "M4 6h16M7 10h10M4 14h16M7 18h10", ar: "M4 6h16M10 10h10M4 14h16M10 18h10",
+    rl: "M4 12a8 8 0 108-8H8M8 1L5 4l3 3", rr: "M20 12a8 8 0 11-8-8h4M16 1l3 3-3 3", fh: "M12 3v18M8 7L3 12l5 5zM16 7l5 5-5 5z", fv: "M3 12h18M7 8l5-5 5 5zM7 16l5 5 5-5z",
+    up: "M12 19V5M6 11l6-6 6 6", dn: "M12 5v14M6 13l6 6 6-6" }[k];
+  return `<svg class="i" viewBox="0 0 24 24"><path d="${d}"/></svg>`;
+}
+
+function imageInspector(box, s) {
+  const img = s.item, p = s.p;
+  const g = { ...img.geom };
+  const op = s.opacity !== undefined ? s.opacity : (() => { try { return ed.imageOpacity(p.i, img); } catch (_) { return 1; } })();
+  s.opacity = op;
+  box.append(el("h2", {}, "Selected image"));
+  const apply = (ng, label, extra = {}) => transformSel(ng, label, extra);
+  const W = el("input", { type: "number", min: 2, step: 1, value: Math.round(g.w), title: "Width (pt)" });
+  const H = el("input", { type: "number", min: 2, step: 1, value: Math.round(g.h), title: "Height (pt)" });
+  const lock = el("input", { type: "checkbox", checked: true, title: "Keep proportions" });
+  W.onchange = () => { const w = Math.max(2, +W.value || g.w); apply({ ...g, w, h: lock.checked ? g.h * w / g.w : g.h }, "Resize image"); };
+  H.onchange = () => { const h = Math.max(2, +H.value || g.h); apply({ ...g, h, w: lock.checked ? g.w * h / g.h : g.w }, "Resize image"); };
+  const deg = Math.round(((g.angle * 180 / Math.PI) % 360 + 360) % 360 * 10) / 10;
+  const R = el("input", { type: "number", step: 1, value: deg, title: "Rotation (degrees)", onchange: () => apply({ ...g, angle: (+R.value || 0) * Math.PI / 180 }, "Rotate image") });
+  const O = el("input", { type: "range", min: 5, max: 100, step: 5, value: Math.round(op * 100), title: "Opacity" });
+  const Ol = el("span", { className: "muted" }, Math.round(op * 100) + "%");
+  O.oninput = () => { Ol.textContent = O.value + "%"; if (tf) tf.ghostOpacity(+O.value / 100); };
+  O.onchange = () => apply(g, "Image opacity", { opacity: +O.value / 100 });
+  const rep = el("input", { type: "file", accept: "image/png,image/jpeg", hidden: true, onchange: async (e) => {
+    const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+    const bytes = new Uint8Array(await f.arrayBuffer());
+    let ratio = g.h / g.w; try { const bm = await createImageBitmap(f); ratio = bm.height / bm.width; } catch (_) {}
+    const ng = { ...g };
+    if (ratio > g.h / g.w) { ng.h = g.h; ng.w = g.h / ratio; } else { ng.w = g.w; ng.h = g.w * ratio; }
+    apply(ng, "Replace image", { src: bytes });
+  } });
+  box.append(
+    el("div", { className: "two" }, fld("Width (pt)", W), fld("Height (pt)", H)),
+    el("label", { className: "chk" }, lock, " Keep proportions"),
+    el("div", { className: "two" }, fld("Rotation (°)", R), fld("Opacity", el("div", { className: "rng" }, O, Ol))),
+    el("div", { className: "tbrow" },
+      tbtn(ico("rl"), "Rotate left 90°", () => apply({ ...g, angle: g.angle - Math.PI / 2 }, "Rotate image")),
+      tbtn(ico("rr"), "Rotate right 90°", () => apply({ ...g, angle: g.angle + Math.PI / 2 }, "Rotate image")),
+      tbtn(ico("fh"), "Flip horizontally", () => apply({ ...g, flip: -(g.flip || 1), angle: g.angle + Math.PI }, "Flip image")),
+      tbtn(ico("fv"), "Flip vertically", () => apply({ ...g, flip: -(g.flip || 1) }, "Flip image"))),
+    el("div", { className: "tbrow layer" },
+      tbtn(ico("up") + "<span>Front</span>", "Bring to front (above text)", () => apply(g, "Bring to front", { layer: "front" })),
+      tbtn(ico("dn") + "<span>Back</span>", "Send to back (behind text)", () => apply(g, "Send to back", { layer: "back" }))),
+  );
+  const rb = el("label", { className: "btn bordered" }, "Replace image…", rep);
+  const del = btn("Delete", () => doOp(p, "Delete image", () => ed.deleteImage(p.i, img), "Image removed."));
+  del.classList.add("danger");
+  box.append(el("div", { className: "tbrow acts" }, rb, del));
+  box.append(el("p", { className: "muted hint" }, "Drag the image to move it, the square handles to resize (corners keep proportions; hold Shift to stretch), and the round handle to rotate (hold Shift for 15° steps)."));
+  showFrame(p, img, op);
+}
+function btn(label, fn) { const b = document.createElement("button"); b.textContent = label; b.style.border = "1px solid var(--line)"; b.onclick = fn; return b; }
+function cssColor(c) {
+  if (!c || !c.length) return "#000000";
+  let r, g, b;
+  if (c.length === 1) r = g = b = c[0];
+  else if (c.length === 3) [r, g, b] = c;
+  else { const k = c[3]; r = (1 - c[0]) * (1 - k); g = (1 - c[1]) * (1 - k); b = (1 - c[2]) * (1 - k); }
+  return "#" + [r, g, b].map((v) => Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16).padStart(2, "0")).join("");
+}
+function cssFont(name) {
+  const n = name.toLowerCase();
+  let fam = '"Helvetica Neue", Arial, "Liberation Sans", sans-serif';
+  if (/mono|courier|consol|menlo|code/.test(n)) fam = '"Courier New", "Liberation Mono", monospace';
+  else if (/times|serif|georgia|garamond|cambria|book|roman|minion|palatino/.test(n) && !/sans/.test(n)) fam = '"Times New Roman", "Liberation Serif", Times, serif';
+  else if (/calibri|carlito/.test(n)) fam = 'Calibri, Carlito, "Segoe UI", sans-serif';
+  fam = fam.replace(/(sans-serif|serif|monospace)$/, (g) => (g === "serif" ? '"Noto Naskh Arabic", serif' : '"Noto Sans Arabic", "Noto Naskh Arabic", ' + g));
+  if (/naskh|arabic|traditional|simplified|amiri|lotus/.test(n) && !/sans/.test(n)) fam = '"Noto Naskh Arabic", ' + fam;
+  return { fam, weight: /bold|black|heavy|semibold|demi/.test(n) ? 700 : 400, style: /italic|oblique/.test(n) ? "italic" : "normal" };
+}
+function sampleBg(p, x, y) {
+  try {
+    const s = p.scale;
+    const px = Math.max(0, Math.round((x - p.x0) * s)), py = Math.max(0, Math.round((y - p.y0) * s));
+    const d = p.canvas.getContext("2d", { willReadFrequently: true }).getImageData(px, py, 1, 1).data;
+    return `rgb(${d[0]},${d[1]},${d[2]})`;
+  } catch (_) { return "#fff"; }
+}
+
+// ---------- in-place text editor ----------
+function makeBox(p, left, top, fontSize, lineH, font, color, bg, text) {
+  const box = document.createElement("div");
+  box.className = "editbox"; box.contentEditable = "plaintext-only";
+  if (box.contentEditable !== "plaintext-only") box.contentEditable = "true";
+  box.spellcheck = false;
+  Object.assign(box.style, {
+    left: left + "px", top: top + "px", fontSize: fontSize + "px", lineHeight: lineH + "px",
+    fontFamily: font.fam, fontWeight: font.weight, fontStyle: font.style, color, background: bg,
+  });
+  box.textContent = text;
+  p.ov.append(box);
+  return box;
+}
+function focusEnd(box, selectAll) {
+  box.focus();
+  const r = document.createRange(); r.selectNodeContents(box); if (!selectAll) r.collapse(false);
+  const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+}
+function wireBox(box, onCommit) {
+  let done = false;
+  const finish = (ok) => {
+    if (done) return; done = true;
+    const text = box.textContent.replace(/\n/g, " ");
+    box.remove(); editing = null;
+    if (ok) onCommit(text);
+  };
+  box.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); finish(true); }
+    else if (e.key === "Escape") { e.preventDefault(); finish(false); }
+    e.stopPropagation();
+  });
+  box.addEventListener("blur", (e) => {
+    // moving focus into the formatting panel keeps the box open; the panel applies the typed text
+    if (e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest("#insp")) return;
+    setTimeout(() => finish(true), 0);
+  });
+  box.addEventListener("paste", (e) => { e.preventDefault(); const t = (e.clipboardData.getData("text/plain") || "").replace(/\s*\n\s*/g, " "); document.execCommand("insertText", false, t); });
+  editing = { box, commit: () => finish(true), cancel: () => finish(false) };
+}
+function closeEditor(commit) { if (editing) commit ? editing.commit() : editing.cancel(); }
+
+function openRunEditor(p, run, el) {
+  closeEditor(true);
+  if (!(sel && sel.item === run)) select({ p, kind: "run", item: run });
+  el.classList.add("sel");
+  const b = run.bbox, Z = zoom;
+  const bg = sampleBg(p, b[0] - 1.5, (b[1] + b[3]) / 2);
+  const font = cssFont(run.fontName);
+  const box = makeBox(p, (b[0] - p.x0) * Z, (b[1] - p.y0) * Z, run.size * Z, (b[3] - b[1]) * Z, font, cssColor(run.color), bg, run.text);
+  box.style.minWidth = (b[2] - b[0]) * Z + "px";
+  box.dir = "auto";
+  if (run.align === "right") { box.style.left = "auto"; box.style.right = (p.x0 + p.w - b[2]) * Z + "px"; box.style.textAlign = "right"; }
+  wireBox(box, (text) => {
+    if (text === run.text) return;
+    commitEdit(p, run, text);
+  });
+  editing.run = run;
+  focusEnd(box, false);
+}
+async function commitEdit(p, run, text) {
+    if (needsComplex(text) || run.rtl) {
+      try { await ensureComplex(text); } catch (e) { toast("Couldn't load the fonts for this language: " + (e.message || e)); return; }
+    }
+    doOp(p, "Edit text", () => ed.replaceRun(p.i, run, text), null, (res) => {
+      if (!res) return;
+      let msg, m = res.mode;
+      if (m === "deleted") msg = "Text removed.";
+      else if (m === "original") msg = `Kept the original font (${run.fontLabel}).`;
+      else if (m === "shaped" && !/[\u0600-\u06FF]/.test(text)) msg = "Written with the Noto font for this language.";
+      else if (m === "shaped") msg = `Arabic written right-to-left with joined letters, in ${res.arKey.startsWith("sans") ? "Noto Sans Arabic" : "Noto Naskh Arabic"}${res.arKey.endsWith("700") ? " Bold" : ""} (the file's own Arabic font can't be reused for new words).`;
+      else msg = fallbackMsg(run, res);
+      if (res.overflow > 2) msg += ` The new text is ${round(res.overflow)} pt wider than before; check it doesn't overlap.`;
+      toast(msg, 5200);
+      const nr = findNear(p, run);
+      if (nr) { if (run.align && nr.run.align !== run.align) nr.run.align = run.align; select({ p, kind: "run", item: nr.run, result: { mode: m === "shaped" ? "original" : m, msg } }); nr.el.classList.add("sel"); }
+    });
+}
+const LIB_LABEL = { LiberationSans: "Liberation Sans (same size as Arial)", LiberationSerif: "Liberation Serif (same size as Times New Roman)", LiberationMono: "Liberation Mono (same size as Courier New)" };
+function fontNice(n) { const fam = Object.keys(LIB_LABEL).find((k) => n.startsWith(k)); if (fam) { const st = n.slice(fam.length + 1).replace("Regular", "").replace(/([a-z])([A-Z])/g, "$1 $2"); return LIB_LABEL[fam].replace(" (", (st ? " " + st : "") + " ("); } return n.replace(/-/g, " ").replace("Oblique", "Italic"); }
+function fallbackMsg(run, res) {
+  let m = `The file only carries the letters it already used in ${run.fontLabel}, and some of what you typed isn't among them, so this line now uses ${fontNice(res.fallbackName)}${res.otherScripts ? ", with Noto fonts for the other languages" : ""}.`;
+  if (res.missing && res.missing.length) m += ` Note: ${fmtMissing(res.missing)} can't be shown and became "?".`;
+  return m;
+}
+function fmtMissing(ms) { const s = ms.filter((c) => c.length === 1).map((c) => (c === " " ? "space" : `"${c}"`)); return s.length ? "the character" + (s.length > 1 ? "s " : " ") + s.slice(0, 6).join(", ") : "every needed character"; }
+function findNear(p, run) {
+  let best = null, bd = 1e9;
+  p.data.runs.forEach((r, k) => {
+    const dx = run.align === "right" ? r.bbox[2] - run.bbox[2] : r.origin[0] - run.origin[0];
+    const d = Math.abs(dx) + Math.abs(r.origin[1] - run.origin[1]) * 3;
+    if (d < bd) { bd = d; best = { run: r, el: p.ov.querySelectorAll(".run")[k] }; }
+  });
+  return bd < run.size * 2 ? best : null;
+}
+
+function runEl(p, run) { const k = p.data.runs.indexOf(run); return k < 0 ? null : p.ov.querySelectorAll(".run")[k]; }
+// find the line we just rewrote: same baseline, same anchored edge
+function findAt(p, t) {
+  let best = null, bd = 1e9;
+  p.data.runs.forEach((r, k) => {
+    const x = t.align === "right" ? r.bbox[2] : t.align === "center" ? (r.bbox[0] + r.bbox[2]) / 2 : r.bbox[0];
+    const d = Math.abs(x - t.x) + Math.abs(r.origin[1] - t.y) * 3;
+    if (d < bd) { bd = d; best = { run: r, el: p.ov.querySelectorAll(".run")[k] }; }
+  });
+  return bd < t.size * 3 ? best : null;
+}
+
+// Apply formatting / position changes to a line (text from an open edit box is included).
+let busy = false;
+async function restyle(p, run, ch, label) {
+  if (busy) return;
+  if (editing && editing.run === run) {
+    const t = editing.box.textContent.replace(/\n/g, " ");
+    editing.cancel();
+    if (t !== run.text) ch.text = t;
+  } else closeEditor(true);
+  const text = ch.text !== undefined ? ch.text : run.text;
+  if (needsComplex(text) || run.rtl) {
+    try { await ensureComplex(text); } catch (e) { toast("Couldn't load the fonts for this language: " + (e.message || e)); return; }
+  }
+  const align = ch.align || (run.rtl || run.align === "right" ? "right" : run.align === "center" ? "center" : "left");
+  if (!ch.align && run.align === "center") ch.align = "center";
+  const dx = ch.dx || 0, dy = ch.dy || 0;
+  const b = run.bbox;
+  const target = { align, size: ch.size || run.size, y: run.origin[1] + dy,
+    x: (align === "right" ? b[2] : align === "center" ? (b[0] + b[2]) / 2 : b[0]) + dx };
+  const keepFamily = ch.family && ch.family !== "original" ? ch.family : null;
+  busy = true;
+  await doOp(p, label, () => {
+    try { return ed.restyleRun(p.i, run, ch); }
+    catch (e1) { console.warn("restyle failed, retrying with a standard font", e1); return ed.restyleRun(p.i, run, { ...ch, forceFallback: true }); }
+  }, null, (res) => {
+    if (!res) return;
+    let msg = "";
+    if (res.mode === "deleted") { toast("Text removed."); return; }
+    if (res.mode === "original") msg = `Kept the original font (${run.fontLabel}).`;
+    else if (res.mode === "styled") msg = `Now in ${fontNice(res.fallbackName)}.`;
+    else if (res.mode === "shaped" && !/[\u0600-\u06FF]/.test(text)) msg = "Written with the Noto font for this language.";
+    else if (res.mode === "shaped") msg = `Arabic in ${res.arKey.startsWith("sans") ? "Noto Sans Arabic" : "Noto Naskh Arabic"}${res.arKey.endsWith("700") ? " Bold" : ""}.`;
+    else msg = fallbackMsg(run, res);
+    if (res.missing && res.missing.length && res.mode !== "fallback") msg += ` ${fmtMissing(res.missing)} can't be shown in this font.`;
+    if (label === "Move text") msg = "Moved. " + msg;
+    toast(msg, 4200);
+    const nr = findAt(p, target);
+    if (nr) {
+      nr.run.align = align;
+      select({ p, kind: "run", item: nr.run, family: keepFamily ? "original" : undefined, result: { mode: res.mode === "fallback" ? "fallback" : "original", msg } });
+      nr.el.classList.add("sel");
+    }
+  });
+  busy = false;
+}
+
+// Text lines: click to type, drag to move.
+function bindRunPointer(p, run, d) {
+  d.addEventListener("pointerdown", (e) => {
+    if (mode !== "edit" || e.button > 0) return;
+    e.stopPropagation();
+    if (!run.editable) return;
+    const start = ptOf(p, e);
+    let ghost = null, moved = false;
+    const Z = zoom;
+    const move = (ev) => {
+      const pt = ptOf(p, ev);
+      const dx = pt[0] - start[0], dy = pt[1] - start[1];
+      if (!moved && Math.hypot(dx, dy) * Z < 5) return;
+      if (!moved) {
+        moved = true; closeEditor(true);
+        if (!(sel && sel.item === run)) select({ p, kind: "run", item: run });
+        d.classList.add("sel");
+        ghost = makeGhost(p, [run.bbox[0] - 1, run.bbox[1] - 1, run.bbox[2] + 1, run.bbox[3] + 1]);
+      }
+      ghost.img.style.transform = `translate(${dx * Z}px, ${dy * Z}px)`;
+      d.style.transform = `translate(${dx * Z}px, ${dy * Z}px)`;
+    };
+    const up = (ev) => {
+      d.removeEventListener("pointermove", move); d.removeEventListener("pointerup", up); d.removeEventListener("pointercancel", up);
+      if (!moved) { if (ev.type === "pointerup") openRunEditor(p, run, d); return; }
+      const pt = ptOf(p, ev);
+      const dx = pt[0] - start[0], dy = pt[1] - start[1];
+      ghost.keep = true;
+      restyle(p, run, { dx, dy }, "Move text").finally(() => ghost.remove());
+    };
+    d.setPointerCapture(e.pointerId);
+    d.addEventListener("pointermove", move); d.addEventListener("pointerup", up); d.addEventListener("pointercancel", up);
+  });
+  d.addEventListener("click", (e) => e.stopPropagation());
+}
+
+// A picture of part of the page that can be dragged around while the real edit is prepared.
+// The original spot is covered with the paper colour.
+function makeGhost(p, bb) {
+  const Z = zoom, s = p.scale;
+  const cover = document.createElement("div"); cover.className = "cover";
+  place(cover, p, bb); cover.style.background = sampleBg(p, bb[0] - 2, bb[1] - 2);
+  const c = document.createElement("canvas"); c.className = "ghost";
+  const sx = Math.max(0, Math.floor((bb[0] - p.x0) * s)), sy = Math.max(0, Math.floor((bb[1] - p.y0) * s));
+  const sw = Math.max(1, Math.min(p.canvas.width - sx, Math.ceil((bb[2] - bb[0]) * s))), sh = Math.max(1, Math.min(p.canvas.height - sy, Math.ceil((bb[3] - bb[1]) * s)));
+  c.width = sw; c.height = sh;
+  try { c.getContext("2d").drawImage(p.canvas, sx, sy, sw, sh, 0, 0, sw, sh); } catch (_) {}
+  c.style.left = sx / s * Z + "px"; c.style.top = sy / s * Z + "px"; c.style.width = sw / s * Z + "px"; c.style.height = sh / s * Z + "px";
+  p.ov.append(cover, c);
+  return { img: c, cover, remove() { c.remove(); cover.remove(); } };
+}
+
+// ---------- image transform frame ----------
+let tf = null;
+function removeFrame() { if (tf) { tf.el.remove(); if (tf.ghost) tf.ghost.remove(); tf = null; } }
+function showFrame(p, img, opacity) {
+  removeFrame();
+  const fr = document.createElement("div"); fr.className = "tf";
+  for (const h of ["nw", "n", "ne", "e", "se", "s", "sw", "w"]) { const k = document.createElement("i"); k.className = "h h-" + h; k.dataset.h = h; fr.append(k); }
+  const rot = document.createElement("i"); rot.className = "rot"; rot.dataset.h = "rot"; rot.title = "Rotate"; fr.append(rot);
+  p.ov.append(fr);
+  tf = { p, img, g0: { ...img.geom }, g: { ...img.geom }, el: fr, opacity, ghost: null,
+    ghostOpacity(o) { /* preview only while dragging */ void o; } };
+  layoutFrame();
+  fr.addEventListener("pointerdown", (e) => { if (e.button > 0) return; e.stopPropagation(); e.preventDefault(); startGesture(e, e.target.dataset.h || "move"); });
+  fr.addEventListener("click", (e) => e.stopPropagation());
+}
+function layoutFrame() {
+  const { p, g, el: fr } = tf, Z = zoom;
+  fr.style.left = (g.cx - g.w / 2 - p.x0) * Z + "px"; fr.style.top = (g.cy - g.h / 2 - p.y0) * Z + "px";
+  fr.style.width = g.w * Z + "px"; fr.style.height = g.h * Z + "px";
+  fr.style.transform = `rotate(${g.angle}rad)`;
+}
+function startGesture(e, kind) {
+  if (!tf) return;
+  const { p } = tf;
+  const g0 = { ...tf.g }, start = ptOf(p, e);
+  const cos = Math.cos(g0.angle), sin = Math.sin(g0.angle);
+  const hs = { nw: [-1, -1], n: [0, -1], ne: [1, -1], e: [1, 0], se: [1, 1], s: [0, 1], sw: [-1, 1], w: [-1, 0] }[kind];
+  let changed = false;
+  const target = tf.el;
+  target.setPointerCapture(e.pointerId);
+  const move = (ev) => {
+    const pt = ptOf(p, ev);
+    const g = { ...g0 };
+    if (kind === "move") {
+      g.cx = g0.cx + pt[0] - start[0]; g.cy = g0.cy + pt[1] - start[1];
+      if (!changed && Math.hypot(pt[0] - start[0], pt[1] - start[1]) * zoom < 3) return;
+    } else if (kind === "rot") {
+      let a = Math.atan2(pt[1] - g0.cy, pt[0] - g0.cx) + Math.PI / 2;
+      const step = ev.shiftKey ? Math.PI / 12 : Math.PI / 2;
+      const snap = Math.round(a / step) * step;
+      if (ev.shiftKey || Math.abs(a - snap) < 0.06) a = snap;
+      g.angle = a;
+    } else if (hs) {
+      // pointer in the image's own (unrotated) frame, relative to the old centre
+      const vx = pt[0] - g0.cx, vy = pt[1] - g0.cy;
+      const lx = vx * cos + vy * sin, ly = -vx * sin + vy * cos;
+      let w = hs[0] ? Math.max(4, hs[0] * lx + g0.w / 2) : g0.w;
+      let h = hs[1] ? Math.max(4, hs[1] * ly + g0.h / 2) : g0.h;
+      if (hs[0] && hs[1] && !ev.shiftKey) { const k = Math.max(w / g0.w, h / g0.h); w = g0.w * k; h = g0.h * k; }
+      // the opposite side stays where it was
+      const ax = -hs[0] * g0.w / 2, ay = -hs[1] * g0.h / 2;
+      const ncx = hs[0] ? ax + hs[0] * w / 2 : 0, ncy = hs[1] ? ay + hs[1] * h / 2 : 0;
+      g.w = w; g.h = h;
+      g.cx = g0.cx + ncx * cos - ncy * sin; g.cy = g0.cy + ncx * sin + ncy * cos;
+    }
+    if (!changed) { changed = true; tf.ghost = makeGhost(p, tf.img.bbox); tf.el.classList.add("live"); }
+    tf.g = g; layoutFrame(); ghostTo(g);
+  };
+  const up = () => {
+    target.removeEventListener("pointermove", move); target.removeEventListener("pointerup", up); target.removeEventListener("pointercancel", up);
+    if (!changed) return;
+    const g = tf.g;
+    const label = kind === "move" ? "Move image" : kind === "rot" ? "Rotate image" : "Resize image";
+    transformSel(g, label, {});
+  };
+  target.addEventListener("pointermove", move); target.addEventListener("pointerup", up); target.addEventListener("pointercancel", up);
+}
+// move the ghost picture so it follows the frame: new = T(c1) R(a1) S R(-a0) T(-c0)
+function ghostTo(g) {
+  const { ghost, g0, p } = tf, Z = zoom;
+  if (!ghost) return;
+  const c = ghost.img;
+  const ox = (g0.cx - p.x0) * Z - parseFloat(c.style.left), oy = (g0.cy - p.y0) * Z - parseFloat(c.style.top);
+  c.style.transformOrigin = `${ox}px ${oy}px`;
+  const sx = g.w / g0.w, sy = (g.h / g0.h) * (g.flip || 1) * (g0.flip || 1);
+  c.style.transform = `translate(${(g.cx - g0.cx) * Z}px, ${(g.cy - g0.cy) * Z}px) rotate(${g.angle}rad) scale(${sx}, ${sy}) rotate(${-g0.angle}rad)`;
+}
+async function transformSel(g, label, extra) {
+  if (!sel || sel.kind !== "img" || busy) return;
+  const { p, item: img } = sel;
+  const opacity = extra.opacity !== undefined ? extra.opacity : (sel.opacity !== undefined ? sel.opacity : 1);
+  busy = true;
+  await doOp(p, label, () => ed.transformImage(p.i, img, g, opacity, extra.src || null, extra.layer || null), null, (res) => {
+    // select the image again at its new place
+    let best = null, bd = 1e9;
+    for (const im of p.data.images) {
+      const d = Math.hypot(im.geom.cx - g.cx, im.geom.cy - g.cy) + Math.abs(im.geom.w - g.w) + Math.abs(im.geom.h - g.h);
+      if (d < bd) { bd = d; best = im; }
+    }
+    if (best && bd < 6) select({ p, kind: "img", item: best, opacity });
+    if (res && extra.layer) toast(extra.layer === "back" ? "Image sent behind the text." : "Image brought in front of the text.");
+    else if (res && !res.precise) toast("Done. This image was drawn in a way that needed a wider removal; check nearby images.", 5000);
+  });
+  busy = false;
+}
+
+// ---------- operations with undo ----------
+async function doOp(p, label, fn, okMsg, after) {
+  let res;
+  try {
+    try { ed.doc.beginOperation(label); } catch (_) {}
+    res = fn();
+    try { ed.doc.endOperation(); } catch (_) {}
+    ed.afterOp();
+  } catch (e) {
+    try { ed.doc.abandonOperation(); } catch (_) {}
+    ed.abandonOp();
+    console.error(e);
+    const at = ((e.stack || "").split("\n").find((l) => /engine|app/.test(l)) || "").replace(/^\s*at\s*/, "").replace(/\(?https?:\/\/[^)]*\//, "(").slice(0, 80);
+    toast("That edit failed: " + (e.message || e) + (at ? " [" + at + "]" : ""), 9000); return;
+  }
+  ed.fontInfoCache.clear();
+  if (sel && (sel.kind === "img" || sel.p === p)) select(null);
+  await rerender(p);
+  updateUndo();
+  if (okMsg) toast(okMsg);
+  if (after) after(res);
+}
+function updateUndo() {
+  let u = false, r = false;
+  try { u = ed.doc.canUndo(); r = ed.doc.canRedo(); } catch (_) {}
+  $("#undo").disabled = !u; $("#redo").disabled = !r;
+}
+async function undoRedo(which) {
+  if (!ed) return;
+  closeEditor(false);
+  try { which === "undo" ? ed.doc.undo() : ed.doc.redo(); } catch (e) { toast("Nothing to " + which + "."); return; }
+  ed.fontInfoCache.clear();
+  if (ed.pageCount() !== pages.length) { const k = currentPage(); rebuildPages(Math.min(k, ed.pageCount() - 1)); return; }
+  select(null); rerenderAll(); updateUndo();
+}
+$("#undo").onclick = () => undoRedo("undo");
+$("#redo").onclick = () => undoRedo("redo");
+
+// ---------- modes ----------
+function setMode(m) {
+  closeEditor(true);
+  mode = m;
+  document.body.className = "mode-" + m;
+  $("#tEdit").classList.toggle("on", m === "edit");
+  $("#tText").classList.toggle("on", m === "addtext");
+  $("#tImg").classList.toggle("on", m === "addimage");
+  if (m !== "edit") select(null);
+}
+$("#tEdit").onclick = () => setMode("edit");
+$("#tText").onclick = () => {
+  if (mode === "addtext") { setMode("edit"); toast("Back to editing."); return; }
+  setMode("addtext"); toast("Drag a box on the page for wrapped text, or click for a single line. Click Add text again (or Esc) to stop.");
+};
+$("#imgfile").onchange = (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) startImage(f); };
+async function startImage(f) {
+  if (!ed) { toast("Open a PDF first."); return; }
+  const bytes = new Uint8Array(await f.arrayBuffer());
+  let w = 1, h = 1;
+  try { const bm = await createImageBitmap(f); w = bm.width; h = bm.height; } catch (_) {}
+  pendingImage = { bytes, ratio: h / w, name: f.name };
+  setMode("addimage");
+  toast("Drag a box on the page where the image should go (or just click).");
+}
+
+function bindOverlay(p) {
+  let drag = null;
+  p.ov.addEventListener("pointerdown", (e) => {
+    if (e.target !== p.ov && mode !== "addimage") return;
+    if ((mode === "addimage" && pendingImage) || mode === "addtext") {
+      e.preventDefault();
+      if (editing) { closeEditor(true); if (mode !== "addtext") return; }
+      const pt = ptOf(p, e);
+      const r = document.createElement("div"); r.className = "drag"; p.ov.append(r);
+      drag = { start: pt, r, kind: mode }; p.ov.setPointerCapture(e.pointerId);
+    }
+  });
+  p.ov.addEventListener("pointermove", (e) => {
+    if (!drag) return;
+    const a = drag.start, b = ptOf(p, e);
+    place(drag.r, p, [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])]);
+  });
+  p.ov.addEventListener("pointerup", (e) => {
+    if (!drag) return;
+    const a = drag.start, b = ptOf(p, e), kind = drag.kind; drag.r.remove(); drag = null;
+    let rect = [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])];
+    const small = rect[2] - rect[0] < 12;
+    if (kind === "addtext") { newTextBox(p, small ? [a[0], a[1], a[0], a[1]] : rect, small); return; }
+    if (small || rect[3] - rect[1] < 8) {
+      const w = Math.min(180, p.w * 0.4), h = w * pendingImage.ratio;
+      rect = [a[0], a[1], a[0] + w, a[1] + h];
+    }
+    const img = pendingImage; pendingImage = null;
+    setMode("edit");
+    doOp(p, "Add image", () => ed.addImage(p.i, img.bytes, rect), "Image added. Click it to select or delete.");
+  });
+  p.ov.addEventListener("click", (e) => {
+    if (e.target !== p.ov) return;
+    if (mode === "edit") { closeEditor(true); select(null); }
+  });
+}
+// style for new text from the toolbar
+function newStyle() {
+  const f = $("#newFont").value;
+  return { size: Math.max(4, Math.min(144, +$("#newSize").value || 14)), family: /^Times/.test(f) ? "Times" : /^Courier/.test(f) ? "Courier" : "Helvetica",
+    bold: /Bold/.test(f), italic: false, color: [1, 3, 5].map((k) => parseInt($("#newColor").value.substr(k, 2), 16) / 255), align: "auto" };
+}
+const b14 = (m) => (m.family === "Times" ? (m.bold && m.italic ? "Times-BoldItalic" : m.bold ? "Times-Bold" : m.italic ? "Times-Italic" : "Times-Roman")
+  : (m.family === "Courier" ? "Courier" : "Helvetica") + (m.bold && m.italic ? "-BoldOblique" : m.bold ? "-Bold" : m.italic ? "-Oblique" : ""));
+
+// an editable area for a text box (multi-line; Enter = new line, Ctrl/Cmd+Enter or click outside = done)
+function boxEditor(p, meta, onDone) {
+  closeEditor(true);
+  const Z = zoom;
+  const font = cssFont(b14(meta));
+  const box = makeBox(p, (meta.x - p.x0) * Z, (meta.y - p.y0) * Z, meta.size * Z, meta.size * 1.3 * Z, font, cssColor(meta.color), "rgba(255,255,255,.85)", meta.text || "");
+  box.classList.add("multi");
+  box.dir = "auto";
+  if (meta.w > 0) box.style.width = meta.w * Z + "px"; else box.style.minWidth = "60px";
+  box.style.textAlign = meta.align === "auto" ? "start" : meta.align;
+  box.style.minHeight = meta.size * 1.3 * Z + "px";
+  let done = false;
+  const finish = (ok) => {
+    if (done) return; done = true;
+    const text = (box.innerText || "").replace(/\r/g, "").replace(/\n$/, "");
+    box.remove(); editing = null;
+    onDone(ok ? text : null);
+  };
+  box.addEventListener("keydown", (e) => {
+    // a drawn box is a paragraph (Enter = new line); a click-to-type line finishes on Enter (Shift+Enter = new line)
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey || (!(meta.w > 0) && !e.shiftKey))) { e.preventDefault(); finish(true); }
+    else if (e.key === "Escape") { e.preventDefault(); finish(false); }
+    e.stopPropagation();
+  });
+  box.addEventListener("blur", (e) => {
+    if (e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest("#insp")) return;
+    setTimeout(() => finish(true), 0);
+  });
+  box.addEventListener("paste", (e) => { e.preventDefault(); document.execCommand("insertText", false, (e.clipboardData.getData("text/plain") || "")); });
+  editing = { box, commit: () => finish(true), cancel: () => finish(false), boxId: meta.id };
+  focusEnd(box);
+  return box;
+}
+async function newTextBox(p, rect, auto) {
+  const st = newStyle();
+  const meta = { ...st, x: rect[0], y: rect[1], w: auto ? 0 : rect[2] - rect[0], text: "" };
+  boxEditor(p, meta, async (text) => {
+    if (!text || !text.trim()) { toast("Nothing added. Click or drag on the page to start a text box, or press Esc to stop."); return; }
+    setMode("edit");
+    if (needsComplex(text)) { try { await ensureComplex(text); } catch (e) { toast("Couldn't load the fonts for this language: " + (e.message || e)); return; } }
+    let id = null;
+    await doOp(p, "Add text", () => { const r = ed.writeBox(p.i, { ...meta, text }); id = r.meta.id; return r; }, null, (res) => {
+      toast(res && res.missing.length ? `Added. ${fmtMissing(res.missing)} can't be shown in the standard fonts and became "?".` : "Text added. Ctrl+Z removes it; click it to edit, drag to move, drag its side handles to resize.");
+      selectBox(p, id);
+    });
+  });
+}
+function selectBox(p, id) {
+  const b = p.data && p.data.boxes.find((x) => x.id === id);
+  if (b) select({ p, kind: "box", item: b });
+}
+// change a text box (text, place, width, style) as one undoable step
+async function boxChange(p, b, ch, label) {
+  if (busy) return;
+  if (editing && editing.boxId === b.id) {
+    const t = (editing.box.innerText || "").replace(/\n$/, "");
+    editing.cancel();
+    if (t !== b.meta.text) ch.text = t;
+  } else closeEditor(true);
+  const text = ch.text !== undefined ? ch.text : b.meta.text;
+  if (needsComplex(text)) { try { await ensureComplex(text); } catch (e) { toast("Couldn't load the fonts for this language: " + (e.message || e)); return; } }
+  busy = true;
+  await doOp(p, label, () => ed.updateBox(p.i, b.id, ch), null, (res) => {
+    if (!res || !res.meta) { toast("Text box removed."); return; }
+    if (res.missing.length) toast(`${fmtMissing(res.missing)} can't be shown in the standard fonts and became "?".`, 5000);
+    selectBox(p, res.meta.id);
+  });
+  busy = false;
+}
+function bindBoxPointer(p, b, d) {
+  d.addEventListener("pointerdown", (e) => {
+    if (mode !== "edit" || e.button > 0) return;
+    e.stopPropagation(); e.preventDefault();
+    const start = ptOf(p, e);
+    let ghost = null, moved = false;
+    const Z = zoom;
+    const move = (ev) => {
+      const pt = ptOf(p, ev);
+      const dx = pt[0] - start[0], dy = pt[1] - start[1];
+      if (!moved && Math.hypot(dx, dy) * Z < 5) return;
+      if (!moved) { moved = true; closeEditor(true); if (!(sel && sel.item === b)) select({ p, kind: "box", item: b }); ghost = makeGhost(p, [b.bbox[0] - 1, b.bbox[1] - 1, b.bbox[2] + 1, b.bbox[3] + 1]); }
+      ghost.img.style.transform = `translate(${dx * Z}px, ${dy * Z}px)`;
+      if (tf && tf.box) { tf.el.style.transform = `translate(${dx * Z}px, ${dy * Z}px)`; }
+    };
+    const up = (ev) => {
+      d.removeEventListener("pointermove", move); d.removeEventListener("pointerup", up); d.removeEventListener("pointercancel", up);
+      if (!moved) { if (ev.type === "pointerup") openBoxEditor(p, b); return; }
+      const pt = ptOf(p, ev);
+      boxChange(p, b, { x: b.meta.x + pt[0] - start[0], y: b.meta.y + pt[1] - start[1] }, "Move text box").finally(() => ghost.remove());
+    };
+    d.setPointerCapture(e.pointerId);
+    d.addEventListener("pointermove", move); d.addEventListener("pointerup", up); d.addEventListener("pointercancel", up);
+  });
+  d.addEventListener("click", (e) => e.stopPropagation());
+}
+function openBoxEditor(p, b) {
+  if (!(sel && sel.item === b)) select({ p, kind: "box", item: b });
+  const cover = makeGhost(p, [b.bbox[0] - 1, b.bbox[1] - 1, b.bbox[2] + 1, b.bbox[3] + 1]); cover.img.remove();
+  boxEditor(p, b.meta, (text) => {
+    cover.remove();
+    if (text === null || text === b.meta.text) return;
+    boxChange(p, b, { text }, text.trim() ? "Edit text box" : "Delete text box");
+  });
+}
+// width handles for a selected box
+function showBoxFrame(p, b) {
+  removeFrame();
+  const fr = document.createElement("div"); fr.className = "tf tbf";
+  for (const h of ["w", "e"]) { const k = document.createElement("i"); k.className = "h h-" + h; k.dataset.h = h; fr.append(k); }
+  place(fr, p, b.bbox);
+  p.ov.append(fr);
+  tf = { p, box: b, el: fr };
+  fr.addEventListener("pointerdown", (e) => {
+    const h = e.target.dataset.h;
+    if (!h) return;
+    e.stopPropagation(); e.preventDefault();
+    const start = ptOf(p, e), Z = zoom;
+    const x0 = b.bbox[0], x1 = b.bbox[2];
+    let nx0 = x0, nx1 = x1;
+    fr.setPointerCapture(e.pointerId);
+    const move = (ev) => {
+      const dx = ptOf(p, ev)[0] - start[0];
+      if (h === "e") nx1 = Math.max(x0 + b.meta.size, x1 + dx); else nx0 = Math.min(x1 - b.meta.size, x0 + dx);
+      fr.style.left = (nx0 - p.x0) * Z + "px"; fr.style.width = (nx1 - nx0) * Z + "px"; fr.classList.add("live");
+    };
+    const up = () => {
+      fr.removeEventListener("pointermove", move); fr.removeEventListener("pointerup", up); fr.removeEventListener("pointercancel", up);
+      if (Math.abs(nx0 - x0) < 0.5 && Math.abs(nx1 - x1) < 0.5) return;
+      boxChange(p, b, { x: nx0, w: nx1 - nx0 }, "Resize text box");
+    };
+    fr.addEventListener("pointermove", move); fr.addEventListener("pointerup", up); fr.addEventListener("pointercancel", up);
+  });
+}
+function boxInspector(box, s) {
+  const b = s.item, p = s.p, m = b.meta;
+  box.append(el("h2", {}, "Text box"));
+  const famSel = el("select", { title: "Font", onchange: () => boxChange(p, b, { family: famSel.value }, "Change font") },
+    el("option", { value: "Helvetica" }, "Sans (Helvetica)"), el("option", { value: "Times" }, "Serif (Times)"), el("option", { value: "Courier" }, "Mono (Courier)"));
+  famSel.value = m.family || "Helvetica";
+  const size = el("input", { type: "number", min: 4, max: 200, step: 0.5, value: round(m.size), title: "Font size (pt)",
+    onchange: () => { const v = Math.max(4, Math.min(200, +size.value || m.size)); if (v !== m.size) boxChange(p, b, { size: v }, "Change size"); } });
+  const col = el("input", { type: "color", value: cssColor(m.color), title: "Text colour",
+    onchange: () => boxChange(p, b, { color: [1, 3, 5].map((k) => parseInt(col.value.substr(k, 2), 16) / 255) }, "Change colour") });
+  const W = el("input", { type: "number", min: 0, step: 1, value: Math.round(m.w || 0), title: "Box width (pt), 0 = fit the text",
+    onchange: () => boxChange(p, b, { w: Math.max(0, +W.value || 0) }, "Resize text box") });
+  const al = m.align || "auto";
+  box.append(fld("Font", famSel), el("div", { className: "two" }, fld("Size (pt)", size), fld("Colour", col)),
+    el("div", { className: "tbrow" },
+      tbtn("<b>B</b>", "Bold", () => boxChange(p, b, { bold: !m.bold }, "Bold"), !!m.bold),
+      tbtn("<i style='font-family:serif'>I</i>", "Italic", () => boxChange(p, b, { italic: !m.italic }, "Italic"), !!m.italic),
+      el("span", { className: "gap" }),
+      tbtn(ico("al"), "Align left", () => boxChange(p, b, { align: "left" }, "Align"), al === "left"),
+      tbtn(ico("ac"), "Centre", () => boxChange(p, b, { align: "center" }, "Align"), al === "center"),
+      tbtn(ico("ar"), "Align right", () => boxChange(p, b, { align: "right" }, "Align"), al === "right")),
+    fld("Box width (pt, 0 = fit text)", W));
+  const ed1 = btn("Edit text", () => openBoxEditor(p, b));
+  const del = btn("Delete", () => { closeEditor(false); doOp(p, "Delete text box", () => ed.removeBox(p.i, b.id), "Text box removed."); });
+  del.classList.add("danger");
+  box.append(el("div", { className: "tbrow acts" }, ed1, del));
+  box.append(el("p", { className: "muted hint" }, "Drag the box to move it and its side handles to make it wider or narrower; the text re-wraps. In a drawn box Enter starts a new line; Ctrl+Enter (⌘+Enter) or clicking outside finishes."));
+  showBoxFrame(p, b);
+}
+function ptOf(p, e) {
+  const r = p.ov.getBoundingClientRect();
+  return [(e.clientX - r.left) / zoom + p.x0, (e.clientY - r.top) / zoom + p.y0];
+}
+
+// ---------- zoom ----------
+function setZoom(z) {
+  closeEditor(true);
+  zoom = Math.max(0.5, Math.min(3, Math.round(z * 100) / 100));
+  $("#zl").textContent = Math.round(zoom * 100) + "%";
+  for (const p of pages) { sizePage(p); p.dirty = true; }
+  for (const p of pages) if (isNear(p)) renderPage(p);
+}
+$("#zin").onclick = () => setZoom(zoom + 0.25);
+$("#zout").onclick = () => setZoom(zoom - 0.25);
+function fitWidth() {
+  const avail = $("#scroller").clientWidth - 40;
+  if (pages[0]) setZoom(Math.min(1.5, Math.max(0.5, avail / pages[0].w)));
+}
+const _build = buildPages;
+buildPages = function () { _build(); zoom = 1; fitWidth(); }; // eslint-disable-line no-func-assign
+
+// ---------- download ----------
+$("#dl").onclick = async () => {
+  if (!ed) return;
+  closeEditor(true);
+  let bytes;
+  try {
+    bytes = ed.save();
+    // shrink: keep only the glyphs actually used (matters after Arabic edits, which embed a full font)
+    try { const copy = new mupdf.PDFDocument(bytes); copy.subsetFonts(); bytes = copy.saveToBuffer("garbage=compact,compress").asUint8Array().slice(); } catch (_) {}
+  } catch (e) { toast("Couldn't build the PDF: " + (e.message || e)); return; }
+  const name = fileName.replace(/\.pdf$/i, "") + "-edited.pdf";
+  const cap = await dlCap;
+  if (cap) {
+    try { await cap.save({ filename: name, data: new Blob([bytes], { type: "application/pdf" }) }); toast("Saved " + name); }
+    catch (e) { if (e && e.code !== "declined") toast("Download unavailable here (" + (e.code || e.message) + ")."); }
+    return;
+  }
+  const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
+  const a = document.createElement("a"); a.href = url; a.download = name; document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+  toast("Downloaded " + name);
+};
+
+// ---------- keyboard ----------
+const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+const MOD = isMac ? "⌘" : "Ctrl+";
+// fields where the keyboard types text keep their own (native) undo
+function typingField(a) {
+  if (!a) return false;
+  if (a.isContentEditable || a.tagName === "TEXTAREA") return true;
+  return a.tagName === "INPUT" && /^(text|number|search|email|url|tel|password)$/i.test(a.type);
+}
+window.addEventListener("keydown", (e) => {
+  const mod = isMac ? e.metaKey : e.ctrlKey;
+  const k = e.key.toLowerCase();
+  // shortcuts that work everywhere, even while typing
+  if (mod && k === "s") { e.preventDefault(); if (ed) { closeEditor(true); $("#dl").click(); } return; }
+  if (mod && k === "o") { e.preventDefault(); $("#file").click(); return; }
+  if (mod && !e.altKey && (k === "=" || k === "+")) { e.preventDefault(); if (ed) setZoom(zoom + 0.25); return; }
+  if (mod && !e.altKey && (k === "-" || k === "_")) { e.preventDefault(); if (ed) setZoom(zoom - 0.25); return; }
+  if (mod && !e.altKey && k === "0") { e.preventDefault(); if (ed) fitWidth(); return; }
+  if (editing || typingField(document.activeElement)) return;
+  if (mod && k === "z") { e.preventDefault(); undoRedo(e.shiftKey ? "redo" : "undo"); }
+  else if (mod && k === "y" && !isMac) { e.preventDefault(); undoRedo("redo"); }
+  else if (/^Arrow/.test(e.key) && sel && !mod) {
+    e.preventDefault();
+    const st = e.shiftKey ? 10 : 1;
+    const dx = e.key === "ArrowLeft" ? -st : e.key === "ArrowRight" ? st : 0, dy = e.key === "ArrowUp" ? -st : e.key === "ArrowDown" ? st : 0;
+    if (sel.kind === "img") transformSel({ ...sel.item.geom, cx: sel.item.geom.cx + dx, cy: sel.item.geom.cy + dy }, "Nudge image", {});
+    else if (sel.kind === "box") boxChange(sel.p, sel.item, { x: sel.item.meta.x + dx, y: sel.item.meta.y + dy }, "Move text box");
+    else if (sel.item.editable) restyle(sel.p, sel.item, { dx, dy }, "Move text");
+  }
+  else if ((e.key === "Delete" || e.key === "Backspace") && sel) {
+    e.preventDefault();
+    const s = sel;
+    if (s.kind === "img") doOp(s.p, "Delete image", () => ed.deleteImage(s.p.i, s.item), "Image removed.");
+    else if (s.kind === "box") doOp(s.p, "Delete text box", () => ed.removeBox(s.p.i, s.item.id), "Text box removed.");
+    else doOp(s.p, "Delete text", () => ed.deleteRun(s.p.i, s.item), "Text removed.");
+    select(null);
+  } else if (!mod && ed) {
+    if (e.key === "e") setMode("edit"); else if (e.key === "t") $("#tText").click(); else if (e.key === "i") $("#imgfile").click();
+    else if (e.key === "Escape") { select(null); setMode("edit"); pendingImage = null; }
+  }
+});
+// show the right shortcut names for this computer
+$("#undo").title = `Undo (${MOD}Z)`;
+$("#redo").title = isMac ? "Redo (⇧⌘Z)" : "Redo (Ctrl+Shift+Z or Ctrl+Y)";
+$("#dl").title = `Download PDF (${MOD}S)`;
+document.querySelectorAll(".kmod").forEach((x) => { x.textContent = isMac ? "⌘" : "Ctrl"; });
+window.addEventListener("resize", () => { /* keep zoom; pages are centred */ });
