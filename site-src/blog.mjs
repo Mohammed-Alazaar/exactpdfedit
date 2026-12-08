@@ -3,11 +3,11 @@ import { marked } from "marked";
 // Loaded defensively: if the sanitizer can't load, posts are shown as plain text instead of failing the page.
 let sanitizeHtml = null;
 try { sanitizeHtml = (await import("sanitize-html")).default; } catch (e) { console.error("sanitize-html failed to load", e); }
-import { LANGS, UI, SITE, prefix, esc, head, header, footer, tail, dropZone } from "./layout.mjs";
+import { LANGS, BLOG_LANGS, UI, SITE, prefix, esc, head, header, footer, tail, dropZone } from "./layout.mjs";
 
 export { rest } from "./supa.mjs";
 
-const LOCALE = { en: "en-US", ar: "ar", tr: "tr-TR" };
+const LOCALE = { en: "en-US", ar: "ar", tr: "tr-TR", de: "de-DE", es: "es-ES" };
 const fmtDate = (d, lang) => new Date(d).toLocaleDateString(LOCALE[lang], { year: "numeric", month: "long", day: "numeric" });
 const plain = (s) => String(s || "").replace(/<[^>]*>/g, " ");
 const minutes = (md) => Math.max(1, Math.round(plain(md).split(/\s+/).filter(Boolean).length / 200));
@@ -51,7 +51,7 @@ const safeUrl = (u) => (/^https:\/\//i.test(u || "") ? u : "");
 
 export function renderList(lang, posts, altLangs) {
   const u = UI[lang], P = prefix(lang);
-  const alt = Object.fromEntries(altLangs.map((l) => [l, prefix(l) + "/blog"]));
+  const alt = Object.fromEntries(altLangs.filter((l) => BLOG_LANGS.includes(l)).map((l) => [l, prefix(l) + "/blog"]));
   const body = `
 <main>
 <section class="uc-hero"><div class="wrap"><h1>${esc(u.blogTitle)}</h1><p class="lede">${esc(u.blogLede)}</p></div></section>
@@ -63,7 +63,7 @@ export function renderList(lang, posts, altLangs) {
     </a>`).join("")}</div>` : `<div class="empty"><p>${esc(u.noPosts)}</p><a class="btn primary" href="/editor">${esc(u.open)}</a></div>`}
 </div></section>
 </main>`;
-  return head({ lang, title: `${u.blogTitle}`, description: u.blogLede, path: P + "/blog", alt,
+  return head({ lang, title: `${u.blogTitle}`, description: u.blogLede, path: P + "/blog", alt, noindex: !posts.length,
     jsonld: { "@context": "https://schema.org", "@type": "Blog", name: u.blogTitle, url: SITE + P + "/blog", inLanguage: lang } })
     + header(lang, alt) + body + footer(lang, alt) + tail();
 }

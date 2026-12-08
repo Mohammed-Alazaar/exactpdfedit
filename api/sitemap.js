@@ -1,5 +1,5 @@
 // sitemap.xml: static pages in every language plus published blog posts.
-import { LANGS, LANG_NAME, SITE, prefix, esc, head, header, footer, tail } from "../site-src/layout.mjs";
+import { LANGS, BLOG_LANGS, LANG_NAME, SITE, prefix, esc, head, header, footer, tail } from "../site-src/layout.mjs";
 import PAGES from "../site-src/pages.gen.mjs";
 import { rest } from "../site-src/supa.mjs";
 
@@ -18,7 +18,7 @@ export default async function handler(req, res) {
   // Static pages come from site-src/pages.gen.mjs (written by `npm run gen`), grouped into language versions.
   const groups = new Map();
   for (const p of PAGES) {
-    const base = p.path.replace(/^\/(ar|tr)(?=\/)/, "");
+    const base = p.path.replace(new RegExp(`^/(${LANGS.filter((l) => l !== "en").join("|")})(?=/)`), "");
     if (!groups.has(base)) groups.set(base, { paths: {}, lastmod: "" });
     const g = groups.get(base); g.paths[p.lang] = p.path; if (p.lastmod > g.lastmod) g.lastmod = p.lastmod;
   }
@@ -36,7 +36,8 @@ export default async function handler(req, res) {
       items.push({ paths, lastmod: last, kind: "post", slug });
     }
   } catch (e) { console.error(e); }
-  items.splice(blogAt, 0, { paths: all("/blog"), lastmod: newest, kind: "page" });
+  const blogLangs = new Set(["en", ...items.filter((i) => i.kind === "post").flatMap((i) => Object.keys(i.paths))]);
+  items.splice(blogAt, 0, { paths: Object.fromEntries(BLOG_LANGS.filter((l) => blogLangs.has(l)).map((l) => [l, prefix(l) + "/blog"])), lastmod: newest, kind: "page" });
   res.setHeader("Cache-Control", "public, s-maxage=600, stale-while-revalidate=86400");
   // /sitemap (no .xml) is the same list as a normal web page for people; browsers no longer style raw XML.
   if (new URL(req.url, "http://x").searchParams.get("view") === "html") {

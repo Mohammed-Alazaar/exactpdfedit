@@ -52,11 +52,11 @@
       "destination": "/api/blog?lang=en&slug=:slug"
     },
     {
-      "source": "/:lang(ar|tr)/blog",
+      "source": "/:lang(ar|tr|de|es)/blog",
       "destination": "/api/blog?lang=:lang"
     },
     {
-      "source": "/:lang(ar|tr)/blog/:slug",
+      "source": "/:lang(ar|tr|de|es)/blog/:slug",
       "destination": "/api/blog?lang=:lang&slug=:slug"
     },
     {

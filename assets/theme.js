@@ -23,19 +23,19 @@
   document.addEventListener("DOMContentLoaded", sync);
 })();
 
-/* Language: on the English home page, send first-time visitors to /ar/ or /tr/ when their browser
-   prefers Arabic or Turkish (anything else stays English). A language picked by hand is remembered
+/* Language: on the English home page, send first-time visitors to /ar/, /tr/, /de/ or /es/ when their browser
+   prefers Arabic, Turkish, German or Spanish (anything else stays English). A language picked by hand is remembered
    and always wins. Crawlers, deep links and other pages are never redirected. */
 (function () {
   var KEY = "epe-lang", d0 = document.documentElement;
   document.addEventListener("click", function (e) {
     var a = e.target.closest && e.target.closest("a[hreflang]");
-    if (a && /^(en|ar|tr)$/.test(a.getAttribute("hreflang"))) { try { localStorage.setItem(KEY, a.getAttribute("hreflang")); } catch (err) {} }
+    if (a && /^(en|ar|tr|de|es)$/.test(a.getAttribute("hreflang"))) { try { localStorage.setItem(KEY, a.getAttribute("hreflang")); } catch (err) {} }
   }, true);
   if (location.pathname !== "/" || location.search || location.hash) {
     // Arriving on another page (for example from search) counts as choosing that page's language.
     var pl = (d0.lang || "").slice(0, 2);
-    try { if (!localStorage.getItem(KEY) && /^(en|ar|tr)$/.test(pl) && !/^\/(editor|account|files|admin)/.test(location.pathname)) localStorage.setItem(KEY, pl); } catch (e) {}
+    try { if (!localStorage.getItem(KEY) && /^(en|ar|tr|de|es)$/.test(pl) && !/^\/(editor|account|files|admin)/.test(location.pathname)) localStorage.setItem(KEY, pl); } catch (e) {}
     return;
   }
   if (/bot|crawl|spider|slurp|lighthouse|bingpreview|facebookexternalhit|embedly|preview/i.test(navigator.userAgent || "")) return;
@@ -45,8 +45,8 @@
   if (!lang) {
     var list = (navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || "en"]);
     var first = String(list[0] || "en").toLowerCase().slice(0, 2);
-    lang = first === "ar" || first === "tr" ? first : "en";
+    lang = /^(ar|tr|de|es)$/.test(first) ? first : "en";
     try { localStorage.setItem(KEY, lang); } catch (e) {}
   }
-  if (lang === "ar" || lang === "tr") location.replace("/" + lang + "/");
+  if (/^(ar|tr|de|es)$/.test(lang)) location.replace("/" + lang + "/");
 })();

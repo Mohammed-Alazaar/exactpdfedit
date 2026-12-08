@@ -512,3 +512,10 @@ export const UC_UI = {
   ar: { how: "طريقة الاستخدام", benefits: "لماذا ExactPDFEdit", faq: "أسئلة شائعة", related: "أدوات مجانية أخرى", home: "الرئيسية" },
   tr: { how: "Nasıl çalışır", benefits: "Neden ExactPDFEdit", faq: "Sorular", related: "Diğer ücretsiz araçlar", home: "Ana sayfa" },
 };
+
+// German and Spanish live in site-src/i18n/.
+import DE from "./i18n/de.mjs";
+import ES from "./i18n/es.mjs";
+for (const slug of Object.keys(PAGES)) { PAGES[slug].de = DE.uc[slug]; PAGES[slug].es = ES.uc[slug]; }
+UC_UI.de = DE.ucui;
+UC_UI.es = ES.ucui;

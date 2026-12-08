@@ -94,7 +94,7 @@ for (const lang of LANGS) {
   let prev = {};
   try { prev = Object.fromEntries((await import(OUT + "?t=" + Date.now())).default.map((p) => [p.path, p])); } catch {}
   const today = new Date().toISOString().slice(0, 10), pages = [];
-  for (const dir of ["", "ar", "tr"]) {
+  for (const dir of ["", ...LANGS.filter((l) => l !== "en")]) {
     for (const f of fs.readdirSync(path.join(ROOT, dir)).filter((f) => f.endsWith(".html")).sort()) {
       const name = f.replace(/\.html$/, "");
       if (!dir && SKIP.has(name)) continue;

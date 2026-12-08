@@ -15,7 +15,7 @@
     } catch (e) {}
     var a = document.createElement("a");
     a.className = "acct-in";
-    var m = location.pathname.match(/^\/(ar|tr)(\/|$)/);
+    var m = location.pathname.match(/^\/(ar|tr|de|es)(\/|$)/);
     a.href = signed ? "/files" : "/account?next=" + encodeURIComponent(m ? "/" + m[1] + "/" : "/");
     a.textContent = signed ? (el.getAttribute("data-l-files") || "My files") : (el.getAttribute("data-l-signin") || "Sign in");
     el.textContent = ""; el.appendChild(a);

@@ -1,7 +1,11 @@
 // Shared page shell for generated pages (site-src/gen.mjs) and server-rendered blog pages (api/*.js).
+import DE from "./i18n/de.mjs";
+import ES from "./i18n/es.mjs";
 export const SITE = "https://exactpdfedit.com";
-export const LANGS = ["en", "ar", "tr"];
-export const LANG_NAME = { en: "English", ar: "العربية", tr: "Türkçe" };
+export const LANGS = ["en", "ar", "tr", "de", "es"];
+// Languages that have blog posts (the posts table allows only these for now).
+export const BLOG_LANGS = ["en", "ar", "tr"];
+export const LANG_NAME = { en: "English", ar: "العربية", tr: "Türkçe", de: "Deutsch", es: "Español" };
 export const prefix = (lang) => (lang === "en" ? "" : "/" + lang);
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
@@ -22,6 +26,7 @@ export const TOOLS = [
   { slug: "add-stamp-to-pdf", t: { en: "Add stamp to PDF", ar: "إضافة ختم إلى PDF", tr: "PDF'ye kaşe ekleme" } },
   { slug: "edit-turkish-pdf", t: { en: "Edit Turkish PDF", ar: "تعديل PDF تركي", tr: "Türkçe PDF düzenleme" } },
 ];
+for (const t of TOOLS) { t.t.de = DE.tools[t.slug]; t.t.es = ES.tools[t.slug]; }
 
 export const UI = {
   en: {
@@ -65,6 +70,9 @@ export const UI = {
   },
 };
 
+UI.de = DE.ui;
+UI.es = ES.ui;
+
 const ICON_SUN = '<svg class="i sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
 const ICON_MOON = '<svg class="i moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z"/></svg>';
 
@@ -95,7 +103,7 @@ ${alts}
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(description)}">
 <meta property="og:url" content="${SITE}${esc(path)}">
-<meta property="og:locale" content="${{ en: "en_US", ar: "ar_AR", tr: "tr_TR" }[lang]}">
+<meta property="og:locale" content="${{ en: "en_US", ar: "ar_AR", tr: "tr_TR", de: "de_DE", es: "es_ES" }[lang]}">
 ${image ? `<meta property="og:image" content="${esc(image)}">\n<meta name="twitter:card" content="summary_large_image">` : '<meta name="twitter:card" content="summary">'}
 <meta name="theme-color" content="#1c1d1f">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
@@ -115,7 +123,7 @@ ${extraHead}
 }
 
 // Compact language menu for narrow screens (the full switcher shows from 1100px up).
-const SHORT = { en: "EN", ar: "ع", tr: "TR" };
+const SHORT = { en: "EN", ar: "ع", tr: "TR", de: "DE", es: "ES" };
 function langMenu(lang, alt) {
   return `<details class="langmenu"><summary aria-label="${esc(UI[lang].language)}: ${esc(LANG_NAME[lang])}"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></svg><span>${SHORT[lang]}</span></summary>
     <div class="lm-list" role="list">${LANGS.filter((l) => alt[l]).map((l) => `<a role="listitem" href="${esc(alt[l])}" hreflang="${l}" lang="${l}"${l === lang ? ' aria-current="true"' : ""}>${LANG_NAME[l]}</a>`).join("")}</div></details>`;
@@ -126,7 +134,7 @@ function mobileMenu(lang, alt) {
   const u = UI[lang], P = prefix(lang);
   return `<details class="mnav"><summary aria-label="${esc(u.menu)}"><svg class="i open-i" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg class="i close-i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></summary>
   <div class="mnav-panel">
-    <nav aria-label="${esc(u.menu)}"><a href="${P}/#features">${esc(u.features)}</a><a href="${P}/#languages">${esc(u.languages)}</a><a href="${P}/blog">${esc(u.blog)}</a><a href="${P}/#faq">${esc(u.faq)}</a></nav>
+    <nav aria-label="${esc(u.menu)}"><a href="${P}/#features">${esc(u.features)}</a><a href="${P}/#languages">${esc(u.languages)}</a>${BLOG_LANGS.includes(lang) ? `<a href="${P}/blog">${esc(u.blog)}</a>` : ""}<a href="${P}/#faq">${esc(u.faq)}</a></nav>
     <div class="mnav-acct" data-account-lite data-l-signin="${esc(u.signin)}" data-l-files="${esc(u.myfiles)}"></div>
     ${alt ? `<div class="mnav-row"><span>${esc(u.language)}</span><div class="mnav-langs">${LANGS.filter((l) => alt[l]).map((l) => `<a href="${esc(alt[l])}" hreflang="${l}" lang="${l}"${l === lang ? ' aria-current="true"' : ""}>${LANG_NAME[l]}</a>`).join("")}</div></div>` : ""}
     <button class="mnav-theme" type="button" data-theme-toggle data-l-light="${esc(u.light)}" data-l-dark="${esc(u.dark)}">${ICON_SUN}${ICON_MOON}<span class="tlabel">${esc(u.light)}</span></button>
@@ -140,7 +148,7 @@ export function header(lang, alt) {
   <div class="wrap">
     <a class="brand" href="${P}/" aria-label="${esc(u.home)}"><b>T</b><span>Exact<i>PDF</i>Edit</span></a>
     <nav class="nav" aria-label="Main">
-      <a href="${P}/#features">${esc(u.features)}</a><a href="${P}/#languages">${esc(u.languages)}</a><a href="${P}/blog">${esc(u.blog)}</a><a href="${P}/#faq">${esc(u.faq)}</a>
+      <a href="${P}/#features">${esc(u.features)}</a><a href="${P}/#languages">${esc(u.languages)}</a>${BLOG_LANGS.includes(lang) ? `<a href="${P}/blog">${esc(u.blog)}</a>` : ""}<a href="${P}/#faq">${esc(u.faq)}</a>
     </nav>
     <span class="grow"></span>
     ${alt ? langSwitch(lang, alt) + langMenu(lang, alt) : ""}
@@ -159,7 +167,7 @@ export function footer(lang, alt) {
   <div class="wrap">
     <div class="cols cols5">
       <div><a class="brand" href="${P}/"><b>T</b><span>Exact<i>PDF</i>Edit</span></a><p class="muted" style="margin:12px 0 0;max-width:36ch">${esc(u.tagline)}</p>${alt ? langSwitch(lang, alt) : ""}</div>
-      <div><h4>${esc(u.product)}</h4><ul><li><a href="/editor">${esc(u.editor)}</a></li><li><a href="${P}/#features">${esc(u.features)}</a></li><li><a href="${P}/blog">${esc(u.blog)}</a></li><li><a href="/files">${esc(u.myfiles)}</a></li></ul></div>
+      <div><h4>${esc(u.product)}</h4><ul><li><a href="/editor">${esc(u.editor)}</a></li><li><a href="${P}/#features">${esc(u.features)}</a></li>${BLOG_LANGS.includes(lang) ? `<li><a href="${P}/blog">${esc(u.blog)}</a></li>` : ""}<li><a href="/files">${esc(u.myfiles)}</a></li></ul></div>
       <div><h4>${esc(u.tools)}</h4><ul>${TOOLS.map((t) => `<li><a href="${P}/${t.slug}">${esc(t.t[lang])}</a></li>`).join("")}</ul></div>
       <div><h4>${esc(u.legal)}</h4><ul><li><a href="/privacy">${esc(u.privacy)}</a></li><li><a href="/terms">${esc(u.terms)}</a></li><li><a href="/licenses">${esc(u.licenses)}</a></li><li><a href="/sitemap">Sitemap</a></li></ul></div>
       <div><h4>${esc(u.contact)}</h4><ul><li><a href="mailto:hello@exactpdfedit.com" dir="ltr">hello@exactpdfedit.com</a></li></ul></div>

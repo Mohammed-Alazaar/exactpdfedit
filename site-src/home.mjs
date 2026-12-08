@@ -1,5 +1,7 @@
 // Home page in English, Arabic and Turkish.
 import { esc, prefix, dropZone } from "./layout.mjs";
+import DE from "./i18n/de.mjs";
+import ES from "./i18n/es.mjs";
 
 const I = {
   check: '<svg class="i" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg>',
@@ -154,6 +156,8 @@ const C = {
     ch: "İlk satırı bir dakikadan kısa sürede değiştirin", cl: "Bir PDF açın, düzeltmek istediğiniz metne tıklayın ve yazın.",
   },
 };
+C.de = DE.home;
+C.es = ES.home;
 
 const LANG_TILES = [["Hello", "English"], ["Hola", "Español"], ["مرحبا", "العربية", 1], ["你好", "中文"], ["नमस्ते", "हिन्दी"], ["Bonjour", "Français"], ["Olá", "Português"], ["নমস্কার", "বাংলা"], ["Привет", "Русский"], ["こんにちは", "日本語"], ["Merhaba", "Türkçe"], ["안녕하세요", "한국어"], ["Hallo", "Deutsch"], ["Xin chào", "Tiếng Việt"], ["سلام", "فارسی", 1], ["สวัสดี", "ไทย"], ["Γεια σας", "Ελληνικά"], ["שלום", "עברית"], ["Ciao", "Italiano"], ["السلام علیکم", "اردو", 1]];
 
@@ -161,7 +165,7 @@ export const homeMeta = (lang) => ({ title: C[lang].title, description: C[lang].
 
 export function homeBody(lang, tools) {
   const c = C[lang], p = c.paper, P = prefix(lang);
-  const order = lang === "ar" ? [2, 0, 1, 3] : lang === "tr" ? [10, 0, 2, 1] : [0, 1, 2, 3];
+  const order = lang === "ar" ? [2, 0, 1, 3] : lang === "tr" ? [10, 0, 2, 1] : lang === "de" ? [12, 0, 2, 1] : lang === "es" ? [1, 0, 2, 3] : [0, 1, 2, 3];
   const tiles = [...order.map((i) => LANG_TILES[i]), ...LANG_TILES.filter((_, i) => !order.includes(i))];
   return `
 <main>
@@ -283,7 +287,7 @@ export function homeBody(lang, tools) {
 </section>
 </main>`;
 }
-const UIopen = { en: "Open the editor", ar: "افتح المحرّر", tr: "Düzenleyiciyi aç" };
+const UIopen = { en: "Open the editor", ar: "افتح المحرّر", tr: "Düzenleyiciyi aç", de: DE.open, es: ES.open };
 
 export const homeFaq = (lang) => C[lang].faq;
 

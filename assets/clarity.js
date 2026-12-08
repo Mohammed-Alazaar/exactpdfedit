@@ -39,6 +39,8 @@
     en: ["We use analytics cookies (Google Analytics and Microsoft Clarity) to see how the site is used and improve it. Your PDFs are never recorded.", "Accept", "Decline", "Privacy"],
     ar: ["نستخدم ملفات تعريف ارتباط تحليلية (Google Analytics وMicrosoft Clarity) لفهم طريقة استخدام الموقع وتحسينه. لا نسجّل محتوى ملفاتك أبدًا.", "موافق", "رفض", "الخصوصية"],
     tr: ["Sitenin nasıl kullanıldığını görmek ve geliştirmek için analiz çerezleri (Google Analytics ve Microsoft Clarity) kullanıyoruz. PDF'leriniz asla kaydedilmez.", "Kabul et", "Reddet", "Gizlilik"],
+    de: ["Wir verwenden Analyse-Cookies (Google Analytics und Microsoft Clarity), um zu sehen, wie die Website genutzt wird, und sie zu verbessern. Ihre PDFs werden nie aufgezeichnet.", "Akzeptieren", "Ablehnen", "Datenschutz"],
+    es: ["Usamos cookies de análisis (Google Analytics y Microsoft Clarity) para ver cómo se usa el sitio y mejorarlo. Tus PDF nunca se registran.", "Aceptar", "Rechazar", "Privacidad"],
   };
   function banner() {
     var lang = (document.documentElement.lang || "en").slice(0, 2), t = T[lang] || T.en;
