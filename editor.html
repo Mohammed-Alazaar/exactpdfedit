@@ -149,6 +149,9 @@ aside p{font-size:14px;margin:0 0 8px}
 #insp .nudge span{flex:1;font-size:12px}
 #insp .nudge .tb{min-width:40px;min-height:36px}
 #sheetgrip,#mbar{display:none}
+.olbl{display:none}
+@media (max-width:700px),(min-width:1001px) and (max-width:1440px){.olbl{display:inline}}
+@media (max-width:360px){header #theme{display:none}}
 /* phones: tools at the bottom, panel as a bottom sheet */
 @media (max-width:700px){
   #mbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--bar);border-top:1px solid var(--line);padding:4px 4px calc(4px + env(safe-area-inset-bottom));justify-content:space-around}
@@ -178,7 +181,7 @@ aside p{font-size:14px;margin:0 0 8px}
 <body class="mode-edit">
 <header>
   <a class="brand" href="/" title="ExactPDFEdit home"><b>T</b><span>Exact<i>PDF</i>Edit</span></a>
-  <label class="btn" title="Open a PDF"><svg class="i" viewBox="0 0 24 24"><path d="M4 20h16M12 4v11M7 9l5-5 5 5"/></svg><span class="lbl">Open PDF</span><input id="file" type="file" accept="application/pdf,.pdf" hidden></label>
+  <label class="btn" title="Open a PDF"><svg class="i" viewBox="0 0 24 24"><path d="M4 20h16M12 4v11M7 9l5-5 5 5"/></svg><span class="lbl">Open PDF</span><span class="olbl">Upload</span><input id="file" type="file" accept="application/pdf,.pdf" hidden></label>
   <div class="sep"></div>
   <div class="tools" role="toolbar" aria-label="Tools">
     <button id="tEdit" class="on" title="Click existing text or images to edit (E)"><svg class="i" viewBox="0 0 24 24"><path d="M4 20l4-1 11-11-3-3L5 16z"/></svg><span class="lbl">Edit</span></button>
