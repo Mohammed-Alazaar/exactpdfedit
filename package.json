@@ -8,6 +8,9 @@
   },
   "dependencies": {
     "marked": "18.2.1",
-    "sanitize-html": "^2.18.2"
+    "sanitize-html": "2.13.1"
+  },
+  "engines": {
+    "node": "22.x"
   }
 }

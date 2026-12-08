@@ -21,6 +21,8 @@ export default async function handler(req, res) {
   } catch (e) {
     console.error(e);
     res.setHeader("Cache-Control", "no-store");
-    return res.status(503).send(renderNotFound(lang));
+    let html = "";
+    try { html = renderNotFound(lang); } catch { html = '<!doctype html><meta charset="utf-8"><title>ExactPDFEdit</title><p>The blog is temporarily unavailable. <a href="/">Back to ExactPDFEdit</a></p>'; }
+    return res.status(503).send(html);
   }
 }

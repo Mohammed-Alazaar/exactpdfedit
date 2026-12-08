@@ -1,14 +1,11 @@
 // Blog pages rendered on the server (api/blog.js) so search engines get full HTML.
 import { marked } from "marked";
-import sanitizeHtml from "sanitize-html";
+// Loaded defensively: if the sanitizer can't load, posts are shown as plain text instead of failing the page.
+let sanitizeHtml = null;
+try { sanitizeHtml = (await import("sanitize-html")).default; } catch (e) { console.error("sanitize-html failed to load", e); }
 import { LANGS, UI, SITE, prefix, esc, head, header, footer, tail, dropZone } from "./layout.mjs";
-import { SUPABASE_URL, SUPABASE_KEY } from "../assets/config.js";
 
-export async function rest(pathAndQuery) {
-  const r = await fetch(`${SUPABASE_URL}/rest/v1/${pathAndQuery}`, { headers: { apikey: SUPABASE_KEY, Accept: "application/json" } });
-  if (!r.ok) throw new Error(`Supabase ${r.status}: ${(await r.text()).slice(0, 200)}`);
-  return r.json();
-}
+export { rest } from "./supa.mjs";
 
 const LOCALE = { en: "en-US", ar: "ar", tr: "tr-TR" };
 const fmtDate = (d, lang) => new Date(d).toLocaleDateString(LOCALE[lang], { year: "numeric", month: "long", day: "numeric" });
@@ -48,7 +45,7 @@ const SAFE = {
     img: (tag, attribs) => ({ tagName: "img", attribs: { ...attribs, loading: "lazy" } }),
   },
 };
-export const bodyHtml = (body) => sanitizeHtml(/^\s*</.test(body || "") ? body : marked.parse(body || "", { gfm: true, breaks: false }), SAFE);
+export const bodyHtml = (body) => !sanitizeHtml ? `<p>${esc(plain(body))}</p>` : sanitizeHtml(/^\s*</.test(body || "") ? body : marked.parse(body || "", { gfm: true, breaks: false }), SAFE);
 const BLOG_ICON = '<svg class="i" viewBox="0 0 24 24"><path d="M14 3H6v18h12V7zM14 3v4h4M9 12h6M9 16h4"/></svg>';
 const safeUrl = (u) => (/^https:\/\//i.test(u || "") ? u : "");
 

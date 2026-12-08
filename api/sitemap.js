@@ -1,7 +1,7 @@
 // sitemap.xml: static pages in every language plus published blog posts.
 import { LANGS, SITE, prefix } from "../site-src/layout.mjs";
 import PAGES from "../site-src/pages.gen.mjs";
-import { rest } from "../site-src/blog.mjs";
+import { rest } from "../site-src/supa.mjs";
 
 const x = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
 function entry(paths, lastmod) {
