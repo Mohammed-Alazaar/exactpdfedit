@@ -96,6 +96,7 @@ ${image ? `<meta property="og:image" content="${esc(image)}">\n<meta name="twitt
 <script src="/assets/theme.js"></script>
 <script src="/assets/nav-account.js"></script>
 <script src="/assets/clarity.js"></script>
+<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-1013729582048764" crossorigin="anonymous"></script>
 <link rel="stylesheet" href="/assets/site.css">
 <link rel="stylesheet" href="/assets/account.css">
 ${jsonld ? `<script type="application/ld+json">${JSON.stringify(jsonld).replace(/</g, "\\u003c")}</script>` : ""}

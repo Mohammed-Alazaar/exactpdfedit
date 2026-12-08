@@ -1,5 +1,5 @@
 // Analytics with one consent choice: Microsoft Clarity (heatmaps, session recordings) and
-// Google Tag Manager with Google Consent Mode v2. Nothing here runs on /admin.
+// Google Tag Manager with Google Consent Mode v2, and AdSense set to non-personalised ads. Nothing here runs on /admin.
 // PDF text, signatures and file lists are masked with data-clarity-mask.
 (function () {
   if (/^\/admin/.test(location.pathname)) return;
@@ -16,6 +16,9 @@
     functionality_storage: "granted", security_storage: "granted", wait_for_update: 500,
   });
   window.gtag("set", "ads_data_redaction", true);
+  // AdSense: ads are always non-personalised (no ad cookies), whatever the banner choice.
+  window.adsbygoogle = window.adsbygoogle || [];
+  window.adsbygoogle.requestNonPersonalizedAds = 1;
   window.gtag("js", new Date());
   window.dataLayer.push({ "gtm.start": new Date().getTime(), event: "gtm.js" });
   var g = document.createElement("script"); g.async = true; g.src = "https://www.googletagmanager.com/gtm.js?id=" + GTM;
