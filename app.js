@@ -259,12 +259,31 @@ function select(s) {
   removeFrame();
   sel = s;
   const box = $("#insp");
-  if (!s) { box.classList.add("hide"); box.textContent = ""; return; }
+  if (!s) { box.classList.add("hide"); box.textContent = ""; document.body.classList.remove("has-sel"); return; }
   box.classList.remove("hide");
   box.textContent = "";
   if (s.kind === "img") imageInspector(box, s);
   else if (s.kind === "box") boxInspector(box, s);
   else textInspector(box, s);
+  if (s.kind === "img" || s.kind === "box" || (s.item && s.item.editable)) {
+    const arrow = (d, dx, dy, label) => el("button", { type: "button", className: "tb", title: label, "aria-label": label, onclick: () => nudge(dx, dy) },
+      el("svg", { className: "i" }));
+    const row = el("div", { className: "nudge" }, el("span", { className: "muted", textContent: "Move" }));
+    for (const [d, dx, dy, label, path] of [["l", -2, 0, "Move left", "M15 6l-6 6 6 6"], ["u", 0, -2, "Move up", "M6 15l6-6 6 6"], ["dn", 0, 2, "Move down", "M6 9l6 6 6-6"], ["r", 2, 0, "Move right", "M9 6l6 6-6 6"]]) {
+      const b = arrow(d, dx, dy, label);
+      b.innerHTML = `<svg class="i" viewBox="0 0 24 24"><path d="${path}"/></svg>`;
+      row.append(b);
+    }
+    box.prepend(row);
+  }
+  document.body.classList.toggle("has-sel", true);
+  $("#side").classList.remove("collapsed");
+  // phones: keep the selected item visible above the bottom sheet
+  if (matchMedia("(max-width:700px)").matches) setTimeout(() => {
+    const t = document.querySelector(".editbox, .tf, .run.sel, .img.sel, .tbox.sel"); if (!t) return;
+    const r = t.getBoundingClientRect(), top = $("#side").getBoundingClientRect().top, sc = $("#scroller");
+    if (r.bottom > top - 16) sc.scrollBy({ top: r.bottom - top + 60, behavior: "smooth" });
+  }, 60);
 }
 function el(tag, props = {}, ...kids) {
   const e = document.createElement(tag);
@@ -1045,6 +1064,24 @@ function multiTouch() { return touchPts.size > 1; }
     sc.scrollLeft = cx * k - mx; sc.scrollTop = cy * k - my;
   };
   sc.addEventListener("touchend", end); sc.addEventListener("touchcancel", end);
+  // double-tap on the paper or the desk (not on text or images): zoom in there, double-tap again to fit
+  let last = null;
+  sc.addEventListener("touchend", (e) => {
+    if (e.touches.length || e.changedTouches.length !== 1 || !pages.length) { last = null; return; }
+    const t = e.changedTouches[0], now = Date.now();
+    if (e.target.closest && e.target.closest(".run,.img,.tbox,.tf,.editbox,.pno,button")) { last = null; return; }
+    if (mode !== "edit") { last = null; return; }
+    if (last && now - last.t < 320 && Math.hypot(t.clientX - last.x, t.clientY - last.y) < 30) {
+      e.preventDefault(); last = null;
+      const r = sc.getBoundingClientRect(), fit = Math.min(1.5, Math.max(0.5, (sc.clientWidth - 40) / pages[0].w));
+      const mx = t.clientX - r.left, my = t.clientY - r.top, cx = mx + sc.scrollLeft, cy = my + sc.scrollTop, z0 = zoom;
+      if (zoom > fit * 1.3) { fitWidth(); return; }
+      setZoom(Math.min(3, fit * 2));
+      const k = zoom / z0; sc.scrollLeft = cx * k - mx; sc.scrollTop = cy * k - my;
+      return;
+    }
+    last = { t: now, x: t.clientX, y: t.clientY };
+  }, { passive: false });
 })();
 
 // ---------- zoom ----------
@@ -1097,6 +1134,75 @@ $("#dl").onclick = async () => {
   toast("Downloaded " + name);
 };
 
+// move the selection by a few points (arrow keys, and the arrow buttons in the panel)
+function nudge(dx, dy) {
+  if (!sel) return;
+  closeEditor(true);
+  if (sel.kind === "img") transformSel({ ...sel.item.geom, cx: sel.item.geom.cx + dx, cy: sel.item.geom.cy + dy }, "Nudge image", {});
+  else if (sel.kind === "box") boxChange(sel.p, sel.item, { x: sel.item.meta.x + dx, y: sel.item.meta.y + dy }, "Move text box");
+  else if (sel.item.editable) restyle(sel.p, sel.item, { dx, dy }, "Move text");
+}
+
+// ---------- page counter and quick jump ----------
+(function pageCounter() {
+  const pill = $("#pgpill"), menu = $("#pgmenu"), sc = $("#scroller");
+  if (!pill) return;
+  let cur = 0, raf = 0;
+  const update = () => {
+    raf = 0;
+    if (!pages.length) { pill.hidden = true; return; }
+    const mid = sc.getBoundingClientRect().top + sc.clientHeight / 3;
+    let best = 0;
+    pages.forEach((p, i) => { if (p.el.getBoundingClientRect().top <= mid) best = i; });
+    cur = best;
+    pill.hidden = false;
+    pill.textContent = `${cur + 1} / ${pages.length}`;
+    pill.setAttribute("aria-label", `Page ${cur + 1} of ${pages.length}. Jump to a page`);
+  };
+  sc.addEventListener("scroll", () => { if (!raf) raf = requestAnimationFrame(update); }, { passive: true });
+  new MutationObserver(() => update()).observe($("#pages"), { childList: true });
+  pill.onclick = (e) => {
+    e.stopPropagation();
+    if (!menu.hidden) { menu.hidden = true; return; }
+    menu.textContent = "";
+    pages.forEach((p, i) => menu.append(el("button", { type: "button", className: i === cur ? "on" : "", textContent: String(i + 1),
+      onclick: () => { menu.hidden = true; p.el.scrollIntoView({ block: "start", behavior: "smooth" }); } })));
+    menu.hidden = false;
+  };
+  document.addEventListener("click", (e) => { if (!menu.hidden && !menu.contains(e.target)) menu.hidden = true; });
+  EPE.updatePageCounter = update;
+})();
+
+// ---------- share (phones) ----------
+async function shareDoc() {
+  if (!ed) return;
+  closeEditor(true);
+  let bytes;
+  try { bytes = buildBytes(); } catch (e) { toast("Couldn't build the PDF: " + (e.message || e)); return; }
+  const name = fileName.replace(/\.pdf$/i, "") + "-edited.pdf";
+  const file = new File([bytes], name, { type: "application/pdf" });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: name }); } catch (e) { if (e && e.name !== "AbortError") toast("Sharing failed. Use Download instead."); }
+  } else $("#dl").click();
+}
+const canShareFiles = (() => { try { return !!(navigator.canShare && navigator.canShare({ files: [new File([new Uint8Array(1)], "a.pdf", { type: "application/pdf" })] })); } catch { return false; } })();
+
+// ---------- phone toolbar at the bottom ----------
+(function phoneBar() {
+  const bar = $("#mbar");
+  if (!bar) return;
+  $("#sheetgrip").onclick = () => $("#side").classList.toggle("collapsed");
+  if (!canShareFiles) bar.querySelector("[data-share]").remove();
+  else bar.querySelector("[data-share]").onclick = shareDoc;
+  for (const b of bar.querySelectorAll("[data-for]")) {
+    const src = $("#" + b.dataset.for);
+    b.onclick = () => (b.dataset.for === "tImg" ? $("#imgfile") : src).click();
+    const sync = () => { b.disabled = src.disabled || (b.dataset.needsDoc != null && !ed); b.classList.toggle("on", src.classList.contains("on")); };
+    new MutationObserver(sync).observe(src, { attributes: true, attributeFilter: ["class", "disabled"] });
+    sync(); EPE._mbarSync = (EPE._mbarSync || []).concat(sync);
+  }
+})();
+
 // ---------- keyboard ----------
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 const MOD = isMac ? "⌘" : "Ctrl+";
@@ -1121,10 +1227,7 @@ window.addEventListener("keydown", (e) => {
   else if (/^Arrow/.test(e.key) && sel && !mod) {
     e.preventDefault();
     const st = e.shiftKey ? 10 : 1;
-    const dx = e.key === "ArrowLeft" ? -st : e.key === "ArrowRight" ? st : 0, dy = e.key === "ArrowUp" ? -st : e.key === "ArrowDown" ? st : 0;
-    if (sel.kind === "img") transformSel({ ...sel.item.geom, cx: sel.item.geom.cx + dx, cy: sel.item.geom.cy + dy }, "Nudge image", {});
-    else if (sel.kind === "box") boxChange(sel.p, sel.item, { x: sel.item.meta.x + dx, y: sel.item.meta.y + dy }, "Move text box");
-    else if (sel.item.editable) restyle(sel.p, sel.item, { dx, dy }, "Move text");
+    nudge(e.key === "ArrowLeft" ? -st : e.key === "ArrowRight" ? st : 0, e.key === "ArrowUp" ? -st : e.key === "ArrowDown" ? st : 0);
   }
   else if ((e.key === "Delete" || e.key === "Backspace") && sel) {
     e.preventDefault();
