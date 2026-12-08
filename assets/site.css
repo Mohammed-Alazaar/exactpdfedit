@@ -207,7 +207,7 @@ details p{margin:0 0 18px;color:var(--mute);max-width:66ch}
 .langmenu{position:relative}
 .langmenu summary{list-style:none;display:inline-flex;align-items:center;gap:4px;min-height:40px;padding:0 8px;border-radius:8px;cursor:pointer;color:var(--mute);font-size:14px;font-weight:600}
 .langmenu summary::-webkit-details-marker{display:none}
-.langmenu summary::after{content:none}
+.langmenu summary::after,details.langmenu[open] summary::after{content:none}
 [dir=rtl] .langmenu summary{padding:0 8px}
 .langmenu summary:hover,.langmenu[open] summary{color:var(--ink);background:var(--hover)}
 .langmenu summary .i{width:18px;height:18px}
