@@ -203,7 +203,18 @@ details p{margin:0 0 18px;color:var(--mute);max-width:66ch}
 .langsw a:hover{color:var(--ink);background:var(--hover)}
 .langsw a[aria-current=true]{color:var(--ink);font-weight:600}
 .top .langsw{display:none}
-@media (min-width:1100px){.top .langsw{display:flex}}
+@media (min-width:1100px){.top .langsw{display:flex}.langmenu{display:none}}
+.langmenu{position:relative}
+.langmenu summary{list-style:none;display:inline-flex;align-items:center;gap:4px;min-height:40px;padding:0 8px;border-radius:8px;cursor:pointer;color:var(--mute);font-size:14px;font-weight:600}
+.langmenu summary::-webkit-details-marker{display:none}
+.langmenu summary::after{content:none}
+[dir=rtl] .langmenu summary{padding:0 8px}
+.langmenu summary:hover,.langmenu[open] summary{color:var(--ink);background:var(--hover)}
+.langmenu summary .i{width:18px;height:18px}
+.lm-list{position:absolute;top:calc(100% + 6px);inset-inline-start:0;z-index:70;min-width:150px;background:var(--bar);border:1px solid var(--line);border-radius:12px;padding:6px;box-shadow:0 12px 32px rgba(0,0,0,.3);display:grid}
+.lm-list a{padding:10px 12px;border-radius:8px;color:var(--ink);text-decoration:none;font-size:15px}
+.lm-list a:hover{background:var(--hover)}
+.lm-list a[aria-current=true]{color:var(--red);font-weight:600}
 footer .langsw{margin-top:14px;margin-inline-start:-8px}
 
 /* ---------- open-a-PDF drop zone on landing pages ---------- */
@@ -311,3 +322,5 @@ footer .cols.cols5{grid-template-columns:1.5fr repeat(4,minmax(0,1fr))}
 .preview{border:1px solid var(--line);border-radius:10px;padding:16px 20px;min-height:420px;background:var(--bg)}
 .cover-prev{width:100%;aspect-ratio:16/9;border-radius:10px;border:1px dashed var(--line);background:var(--band) center/cover no-repeat;display:grid;place-items:center;color:var(--mute);font-size:13px}
 @media (max-width:900px){.pf{grid-template-columns:1fr}.pf .side{position:static}}
+@media (max-width:360px){.top .wrap{gap:4px}.top .btn{padding:0 10px;font-size:13px}.langmenu summary{padding:0 6px}}
+footer a{overflow-wrap:anywhere}

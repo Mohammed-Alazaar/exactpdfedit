@@ -20,3 +20,12 @@
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", run); else run();
 })();
+// Close the mobile language menu when tapping elsewhere or pressing Escape.
+(function () {
+  function close(e) {
+    var open = document.querySelectorAll("details.langmenu[open]");
+    for (var i = 0; i < open.length; i++) if (!e || e.type === "keydown" ? (!e || e.key === "Escape") : !open[i].contains(e.target)) open[i].removeAttribute("open");
+  }
+  document.addEventListener("click", close);
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") close(e); });
+})();
