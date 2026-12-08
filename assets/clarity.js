@@ -1,25 +1,41 @@
-// Microsoft Clarity analytics (heatmaps, session recordings) with a small consent choice.
-// PDF text, signatures and file lists are masked with data-clarity-mask, and /admin is never recorded.
+// Analytics with one consent choice: Microsoft Clarity (heatmaps, session recordings) and
+// Google Tag Manager with Google Consent Mode v2. Nothing here runs on /admin.
+// PDF text, signatures and file lists are masked with data-clarity-mask.
 (function () {
   if (/^\/admin/.test(location.pathname)) return;
-  var ID = "zplyezo5i1", KEY = "epe-consent";
+  var ID = "zplyezo5i1", GTM = "GTM-MBRFN8TQ", KEY = "epe-consent";
+  var saved = null;
+  try { saved = localStorage.getItem(KEY); } catch (e) {}
+
+  // Google: consent defaults must be set before the container loads. Ads storage stays denied (no ad cookies).
+  window.dataLayer = window.dataLayer || [];
+  window.gtag = window.gtag || function () { window.dataLayer.push(arguments); };
+  window.gtag("consent", "default", {
+    ad_storage: "denied", ad_user_data: "denied", ad_personalization: "denied",
+    analytics_storage: saved === "granted" ? "granted" : "denied",
+    functionality_storage: "granted", security_storage: "granted", wait_for_update: 500,
+  });
+  window.gtag("set", "ads_data_redaction", true);
+  window.gtag("js", new Date());
+  window.dataLayer.push({ "gtm.start": new Date().getTime(), event: "gtm.js" });
+  var g = document.createElement("script"); g.async = true; g.src = "https://www.googletagmanager.com/gtm.js?id=" + GTM;
+  (document.head || document.documentElement).appendChild(g);
   (function (c, l, a, r, i, t, y) {
     c[a] = c[a] || function () { (c[a].q = c[a].q || []).push(arguments); };
     t = l.createElement(r); t.async = 1; t.src = "https://www.clarity.ms/tag/" + i;
     y = l.getElementsByTagName(r)[0]; y.parentNode.insertBefore(t, y);
   })(window, document, "clarity", "script", ID);
 
-  function apply(v) {
+  function apply(v, changed) {
     window.clarity("consentv2", { ad_Storage: "denied", analytics_Storage: v === "granted" ? "granted" : "denied" });
+    if (changed) window.gtag("consent", "update", { analytics_storage: v === "granted" ? "granted" : "denied" });
   }
-  var saved = null;
-  try { saved = localStorage.getItem(KEY); } catch (e) {}
   if (saved === "granted" || saved === "denied") { apply(saved); return; }
 
   var T = {
-    en: ["We use Microsoft Clarity cookies to see how the site is used and improve it. Your PDFs are never recorded.", "Accept", "Decline", "Privacy"],
-    ar: ["نستخدم ملفات تعريف الارتباط من Microsoft Clarity لفهم طريقة استخدام الموقع وتحسينه. لا نسجّل محتوى ملفاتك أبدًا.", "موافق", "رفض", "الخصوصية"],
-    tr: ["Sitenin nasıl kullanıldığını görmek ve geliştirmek için Microsoft Clarity çerezlerini kullanıyoruz. PDF'leriniz asla kaydedilmez.", "Kabul et", "Reddet", "Gizlilik"],
+    en: ["We use analytics cookies (Google Analytics and Microsoft Clarity) to see how the site is used and improve it. Your PDFs are never recorded.", "Accept", "Decline", "Privacy"],
+    ar: ["نستخدم ملفات تعريف ارتباط تحليلية (Google Analytics وMicrosoft Clarity) لفهم طريقة استخدام الموقع وتحسينه. لا نسجّل محتوى ملفاتك أبدًا.", "موافق", "رفض", "الخصوصية"],
+    tr: ["Sitenin nasıl kullanıldığını görmek ve geliştirmek için analiz çerezleri (Google Analytics ve Microsoft Clarity) kullanıyoruz. PDF'leriniz asla kaydedilmez.", "Kabul et", "Reddet", "Gizlilik"],
   };
   function banner() {
     var lang = (document.documentElement.lang || "en").slice(0, 2), t = T[lang] || T.en;
@@ -33,7 +49,7 @@
     d.querySelector("p").textContent = t[0] + " ";
     var a = document.createElement("a"); a.href = "/privacy"; a.textContent = t[3]; d.querySelector("p").appendChild(a);
     d.querySelector(".y").textContent = t[1]; d.querySelector(".n").textContent = t[2];
-    function choose(v) { try { localStorage.setItem(KEY, v); } catch (e) {} apply(v); d.remove(); }
+    function choose(v) { try { localStorage.setItem(KEY, v); } catch (e) {} apply(v, true); d.remove(); }
     d.querySelector(".y").onclick = function () { choose("granted"); };
     d.querySelector(".n").onclick = function () { choose("denied"); };
     document.body.appendChild(d);
