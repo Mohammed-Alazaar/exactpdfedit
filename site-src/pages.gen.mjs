@@ -51,7 +51,7 @@ export default [
  {
   "path": "/privacy",
   "lang": "en",
-  "hash": "3cb83d4b8a74",
+  "hash": "18c762c4850c",
   "lastmod": "2026-12-08"
  },
  {
