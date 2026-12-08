@@ -132,7 +132,7 @@ export function footer(lang, alt) {
       <div><a class="brand" href="${P}/"><b>T</b><span>Exact<i>PDF</i>Edit</span></a><p class="muted" style="margin:12px 0 0;max-width:36ch">${esc(u.tagline)}</p>${alt ? langSwitch(lang, alt) : ""}</div>
       <div><h4>${esc(u.product)}</h4><ul><li><a href="/editor">${esc(u.editor)}</a></li><li><a href="${P}/#features">${esc(u.features)}</a></li><li><a href="${P}/blog">${esc(u.blog)}</a></li><li><a href="/files">${esc(u.myfiles)}</a></li></ul></div>
       <div><h4>${esc(u.tools)}</h4><ul>${TOOLS.map((t) => `<li><a href="${P}/${t.slug}">${esc(t.t[lang])}</a></li>`).join("")}</ul></div>
-      <div><h4>${esc(u.legal)}</h4><ul><li><a href="/privacy">${esc(u.privacy)}</a></li><li><a href="/terms">${esc(u.terms)}</a></li><li><a href="/licenses">${esc(u.licenses)}</a></li></ul></div>
+      <div><h4>${esc(u.legal)}</h4><ul><li><a href="/privacy">${esc(u.privacy)}</a></li><li><a href="/terms">${esc(u.terms)}</a></li><li><a href="/licenses">${esc(u.licenses)}</a></li><li><a href="/sitemap">Sitemap</a></li></ul></div>
       <div><h4>${esc(u.contact)}</h4><ul><li><a href="mailto:hello@exactpdfedit.com" dir="ltr">hello@exactpdfedit.com</a></li></ul></div>
     </div>
     <div class="fine"><span>© 2026 ExactPDFEdit</span><span>${esc(u.fine)}</span></div>

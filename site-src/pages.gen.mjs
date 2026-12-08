@@ -3,31 +3,31 @@ export default [
  {
   "path": "/add-text-to-pdf",
   "lang": "en",
-  "hash": "5b5eff67280c",
+  "hash": "6384823b75e4",
   "lastmod": "2026-12-08"
  },
  {
   "path": "/change-font-in-pdf",
   "lang": "en",
-  "hash": "7f4cee1c7b8d",
+  "hash": "859417a50d6f",
   "lastmod": "2026-12-08"
  },
  {
   "path": "/edit-arabic-pdf",
   "lang": "en",
-  "hash": "a5ef2fdcf601",
+  "hash": "a9c3350260c4",
   "lastmod": "2026-12-08"
  },
  {
   "path": "/edit-pdf-without-adobe",
   "lang": "en",
-  "hash": "7aa6f6c55188",
+  "hash": "e4863778d186",
   "lastmod": "2026-12-08"
  },
  {
   "path": "/edit-text-in-pdf",
   "lang": "en",
-  "hash": "af6960ff212d",
+  "hash": "dc926d6e78ad",
   "lastmod": "2026-12-08"
  },
  {
@@ -39,7 +39,7 @@ export default [
  {
   "path": "/",
   "lang": "en",
-  "hash": "678abf98ff6c",
+  "hash": "0739ef06aead",
   "lastmod": "2026-12-08"
  },
  {
@@ -57,7 +57,7 @@ export default [
  {
   "path": "/sign-pdf",
   "lang": "en",
-  "hash": "759b44a0f6a6",
+  "hash": "c32b56af9ab0",
   "lastmod": "2026-12-08"
  },
  {
@@ -69,85 +69,85 @@ export default [
  {
   "path": "/ar/add-text-to-pdf",
   "lang": "ar",
-  "hash": "0fe56292251c",
+  "hash": "146c87c4737c",
   "lastmod": "2026-12-08"
  },
  {
   "path": "/ar/change-font-in-pdf",
   "lang": "ar",
-  "hash": "1e656c54c9a7",
+  "hash": "56f751bce1e9",
   "lastmod": "2026-12-08"
  },
  {
   "path": "/ar/edit-arabic-pdf",
   "lang": "ar",
-  "hash": "7aae55711431",
+  "hash": "2700851b49ae",
   "lastmod": "2026-12-08"
  },
  {
   "path": "/ar/edit-pdf-without-adobe",
   "lang": "ar",
-  "hash": "6f56855dfbb1",
+  "hash": "1e618b4b320f",
   "lastmod": "2026-12-08"
  },
  {
   "path": "/ar/edit-text-in-pdf",
   "lang": "ar",
-  "hash": "b7a23be82976",
+  "hash": "e61eee545dde",
   "lastmod": "2026-12-08"
  },
  {
   "path": "/ar/",
   "lang": "ar",
-  "hash": "29294546aa08",
+  "hash": "904e2e0bcd09",
   "lastmod": "2026-12-08"
  },
  {
   "path": "/ar/sign-pdf",
   "lang": "ar",
-  "hash": "5c65db8c4c8c",
+  "hash": "af9335a1cea1",
   "lastmod": "2026-12-08"
  },
  {
   "path": "/tr/add-text-to-pdf",
   "lang": "tr",
-  "hash": "cd94b45dc462",
+  "hash": "e629b3979a69",
   "lastmod": "2026-12-08"
  },
  {
   "path": "/tr/change-font-in-pdf",
   "lang": "tr",
-  "hash": "f37885c84b80",
+  "hash": "ef669d345541",
   "lastmod": "2026-12-08"
  },
  {
   "path": "/tr/edit-arabic-pdf",
   "lang": "tr",
-  "hash": "8e9811966401",
+  "hash": "33fc5af8055d",
   "lastmod": "2026-12-08"
  },
  {
   "path": "/tr/edit-pdf-without-adobe",
   "lang": "tr",
-  "hash": "599b46a54d01",
+  "hash": "5ce970e80829",
   "lastmod": "2026-12-08"
  },
  {
   "path": "/tr/edit-text-in-pdf",
   "lang": "tr",
-  "hash": "515a5bf255ce",
+  "hash": "8c2e4e366342",
   "lastmod": "2026-12-08"
  },
  {
   "path": "/tr/",
   "lang": "tr",
-  "hash": "c2da6111fc65",
+  "hash": "00ac2074bfb5",
   "lastmod": "2026-12-08"
  },
  {
   "path": "/tr/sign-pdf",
   "lang": "tr",
-  "hash": "7be6df434497",
+  "hash": "3ffb4d7c1ef8",
   "lastmod": "2026-12-08"
  }
 ];
