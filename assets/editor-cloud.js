@@ -12,6 +12,7 @@ mountAccount($("[data-account]"));
 function dialog(title, bodyHtml) {
   const d = document.createElement("dialog");
   d.className = "dlg";
+  d.setAttribute("data-clarity-mask", "True");
   d.innerHTML = `<div class="dlg-h"><h2>${esc(title)}</h2><button class="dlg-x" aria-label="Close">×</button></div><div class="dlg-b">${bodyHtml}</div>`;
   document.body.append(d);
   d.querySelector(".dlg-x").onclick = () => d.close();

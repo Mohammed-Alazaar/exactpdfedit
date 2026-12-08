@@ -47,7 +47,7 @@ export function mountAccount(root, { next } = {}) {
       return;
     }
     const name = u.user_metadata?.display_name || u.email || "Account";
-    root.innerHTML = `<div class="acct">
+    root.innerHTML = `<div class="acct" data-clarity-mask="True">
       <button class="acct-btn" aria-haspopup="menu" aria-expanded="false" title="${esc(u.email)}"><span class="av">${esc(name.trim()[0] || "?").toUpperCase()}</span><span class="acct-name">${esc(name)}</span></button>
       <div class="acct-menu" role="menu" hidden>
         <div class="acct-who">${esc(u.email)}</div>

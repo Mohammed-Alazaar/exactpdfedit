@@ -9,6 +9,7 @@
 <link rel="canonical" href="https://exactpdfedit.com/editor">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <script src="/assets/theme.js"></script>
+<script src="/assets/clarity.js"></script>
 <link rel="stylesheet" href="/assets/account.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Noto+Naskh+Arabic:wght@400;700&family=Noto+Sans+Arabic:wght@400;700&family=Caveat:wght@600&family=Dancing+Script:wght@600&family=Great+Vibes&family=Homemade+Apple&display=swap" rel="stylesheet">
@@ -162,7 +163,7 @@ aside p{font-size:14px;margin:0 0 8px}
   <button id="dl" class="primary" disabled><svg class="i" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M4 20h16"/></svg>Download PDF</button>
 </header>
 <main>
-  <div id="scroller">
+  <div id="scroller" data-clarity-mask="True">
     <div id="pages"></div>
     <div id="drop">
       <div class="box">
@@ -179,7 +180,7 @@ aside p{font-size:14px;margin:0 0 8px}
       </div>
     </div>
   </div>
-  <aside id="side">
+  <aside id="side" data-clarity-mask="True">
     <div id="insp" class="card hide"></div>
     <div class="card">
       <h2>How to use</h2>
