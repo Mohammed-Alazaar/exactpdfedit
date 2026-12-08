@@ -13,6 +13,14 @@ export const TOOLS = [
   { slug: "change-font-in-pdf", t: { en: "Change font in PDF", ar: "تغيير الخط في PDF", tr: "PDF'de yazı tipi değiştirme" } },
   { slug: "sign-pdf", t: { en: "Sign PDF free", ar: "توقيع PDF مجانًا", tr: "Ücretsiz PDF imzalama" } },
   { slug: "add-text-to-pdf", t: { en: "Add text to PDF", ar: "إضافة نص إلى PDF", tr: "PDF'ye metin ekleme" } },
+  { slug: "fill-pdf-form", t: { en: "Fill PDF form", ar: "تعبئة نموذج PDF", tr: "PDF form doldurma" } },
+  { slug: "add-image-to-pdf", t: { en: "Add image to PDF", ar: "إضافة صورة إلى PDF", tr: "PDF'ye resim ekleme" } },
+  { slug: "edit-images-in-pdf", t: { en: "Edit images in PDF", ar: "تعديل الصور في PDF", tr: "PDF'de resim düzenleme" } },
+  { slug: "delete-text-from-pdf", t: { en: "Delete text from PDF", ar: "حذف نص من PDF", tr: "PDF'den metin silme" } },
+  { slug: "delete-pages-from-pdf", t: { en: "Delete PDF pages", ar: "حذف صفحات من PDF", tr: "PDF'den sayfa silme" } },
+  { slug: "add-watermark-to-pdf", t: { en: "Add watermark to PDF", ar: "إضافة علامة مائية إلى PDF", tr: "PDF'ye filigran ekleme" } },
+  { slug: "add-stamp-to-pdf", t: { en: "Add stamp to PDF", ar: "إضافة ختم إلى PDF", tr: "PDF'ye kaşe ekleme" } },
+  { slug: "edit-turkish-pdf", t: { en: "Edit Turkish PDF", ar: "تعديل PDF تركي", tr: "Türkçe PDF düzenleme" } },
 ];
 
 export const UI = {
