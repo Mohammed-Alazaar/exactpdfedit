@@ -6,22 +6,21 @@
 <title>My files · ExactPDFEdit</title>
 <meta name="claude:search" content="The ExactPDFEdit My files page: a list of the PDFs a signed-in user saved from the editor, with Open, Download and Delete, and their saved signatures. Same dark graphite and red design as the rest of the site.">
 <meta name="description" content="Your saved PDFs and signatures on ExactPDFEdit.">
-<link rel="canonical" href="https://exactpdfedit.com/files.html">
-<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
-<script src="assets/theme.js"></script>
-<link rel="stylesheet" href="assets/account.css">
-<link rel="stylesheet" href="assets/site.css">
+<script src="/assets/theme.js"></script>
+<link rel="stylesheet" href="/assets/account.css">
+<link rel="stylesheet" href="/assets/site.css">
 <meta name="robots" content="noindex">
-<script src="vendor/supabase-2.119.2.js"></script>
+<script src="/vendor/supabase-2.119.2.js"></script>
 </head>
 <body>
 <header class="top">
   <div class="wrap">
-    <a class="brand" href="index.html" aria-label="ExactPDFEdit home"><b>T</b><span>Exact<i>PDF</i>Edit</span></a>
+    <a class="brand" href="/" aria-label="ExactPDFEdit home"><b>T</b><span>Exact<i>PDF</i>Edit</span></a>
     <nav class="nav" aria-label="Main">
-      <a href="index.html#features">Features</a><a href="index.html#languages">Languages</a><a href="index.html#faq">FAQ</a><a href="privacy.html">Privacy</a>
+      <a href="/#features">Features</a><a href="/#languages">Languages</a><a href="/#faq">FAQ</a><a href="/privacy">Privacy</a>
     </nav>
     <span class="grow"></span>
     <div data-account></div>
@@ -29,7 +28,7 @@
       <svg class="i sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
       <svg class="i moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z"/></svg>
     </button>
-    <a class="btn primary" href="editor.html">Open the editor</a>
+    <a class="btn primary" href="/editor">Open the editor</a>
   </div>
 </header>
 <main class="doc files-page">
@@ -38,9 +37,9 @@
 <footer>
   <div class="wrap">
     <div class="cols">
-      <div><a class="brand" href="index.html"><b>T</b><span>Exact<i>PDF</i>Edit</span></a><p class="muted" style="margin:12px 0 0;max-width:36ch">Edit the text already in your PDF, free, right in your browser.</p></div>
-      <div><h4>Product</h4><ul><li><a href="editor.html">Editor</a></li><li><a href="index.html#features">Features</a></li><li><a href="index.html#languages">Languages</a></li><li><a href="index.html#faq">FAQ</a></li></ul></div>
-      <div><h4>Legal</h4><ul><li><a href="privacy.html">Privacy</a></li><li><a href="terms.html">Terms</a></li><li><a href="licenses.html">Open-source licenses</a></li></ul></div>
+      <div><a class="brand" href="/"><b>T</b><span>Exact<i>PDF</i>Edit</span></a><p class="muted" style="margin:12px 0 0;max-width:36ch">Edit the text already in your PDF, free, right in your browser.</p></div>
+      <div><h4>Product</h4><ul><li><a href="/editor">Editor</a></li><li><a href="/#features">Features</a></li><li><a href="/#languages">Languages</a></li><li><a href="/#faq">FAQ</a></li></ul></div>
+      <div><h4>Legal</h4><ul><li><a href="/privacy">Privacy</a></li><li><a href="/terms">Terms</a></li><li><a href="/licenses">Open-source licenses</a></li></ul></div>
       <div><h4>Contact</h4><ul><li><a href="mailto:hello@exactpdfedit.com">hello@exactpdfedit.com</a></li></ul></div>
     </div>
     <div class="fine"><span>© 2026 ExactPDFEdit</span><span>Free PDF text editing in your browser.</span></div>
@@ -54,7 +53,7 @@ let me = null;
 async function render() {
   if (!sb) { view.innerHTML = `<h1>My files</h1><p class="lede">Accounts are only available on exactpdfedit.com.</p>`; return; }
   if (!me) {
-    view.innerHTML = `<h1>My files</h1><p class="lede">Sign in to see the PDFs and signatures saved in your account.</p><p><a class="btn primary" href="account.html?next=files.html">Sign in</a></p>`;
+    view.innerHTML = `<h1>My files</h1><p class="lede">Sign in to see the PDFs and signatures saved in your account.</p><p><a class="btn primary" href="/account?next=files.html">Sign in</a></p>`;
     return;
   }
   view.innerHTML = `<h1>My files</h1>
@@ -70,11 +69,11 @@ async function render() {
     const { data, error } = await sb.from("documents").select("*").order("updated_at", { ascending: false });
     if (error) throw error;
     const box = view.querySelector("#docs");
-    if (!data.length) box.innerHTML = `<div class="empty"><p>No saved PDFs yet. Open a PDF in the editor and press <b>Save</b>.</p><a class="btn primary" href="editor.html">Open the editor</a></div>`;
+    if (!data.length) box.innerHTML = `<div class="empty"><p>No saved PDFs yet. Open a PDF in the editor and press <b>Save</b>.</p><a class="btn primary" href="/editor">Open the editor</a></div>`;
     else {
       box.innerHTML = `<table class="stack files"><thead><tr><th>Name</th><th>Pages</th><th>Size</th><th>Last saved</th><th><span class="sr">Actions</span></th></tr></thead><tbody>${data.map((d, i) => `
-        <tr><td data-l="Name"><a href="editor.html?doc=${encodeURIComponent(d.id)}"><b>${esc(d.name)}</b></a></td><td data-l="Pages" class="num">${d.pages ?? ""}</td><td data-l="Size" class="num">${fmtSize(d.size_bytes)}</td><td data-l="Last saved">${fmtDate(d.updated_at)}</td>
-        <td data-l="" class="acts"><a class="btn sm primary" href="editor.html?doc=${encodeURIComponent(d.id)}">Open</a><button class="btn sm" data-dl="${i}">Download</button><button class="btn sm" data-del="${i}">Delete</button></td></tr>`).join("")}</tbody></table>`;
+        <tr><td data-l="Name"><a href="/editor?doc=${encodeURIComponent(d.id)}"><b>${esc(d.name)}</b></a></td><td data-l="Pages" class="num">${d.pages ?? ""}</td><td data-l="Size" class="num">${fmtSize(d.size_bytes)}</td><td data-l="Last saved">${fmtDate(d.updated_at)}</td>
+        <td data-l="" class="acts"><a class="btn sm primary" href="/editor?doc=${encodeURIComponent(d.id)}">Open</a><button class="btn sm" data-dl="${i}">Download</button><button class="btn sm" data-del="${i}">Delete</button></td></tr>`).join("")}</tbody></table>`;
       box.querySelectorAll("[data-dl]").forEach((b) => (b.onclick = async () => {
         const d = data[+b.dataset.dl];
         const { data: s, error } = await sb.storage.from("documents").createSignedUrl(d.path, 120, { download: d.name });

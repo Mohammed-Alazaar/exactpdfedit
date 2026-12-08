@@ -5,9 +5,11 @@
   d.setAttribute("data-theme", t === "light" ? "light" : "dark");
   function sync() {
     var light = d.getAttribute("data-theme") === "light";
-    var label = light ? "Switch to dark mode" : "Switch to light mode";
     var bs = document.querySelectorAll("[data-theme-toggle]");
-    for (var i = 0; i < bs.length; i++) { bs[i].setAttribute("aria-label", label); bs[i].title = label; }
+    for (var i = 0; i < bs.length; i++) {
+      var label = light ? (bs[i].getAttribute("data-l-dark") || "Switch to dark mode") : (bs[i].getAttribute("data-l-light") || "Switch to light mode");
+      bs[i].setAttribute("aria-label", label); bs[i].title = label;
+    }
   }
   document.addEventListener("click", function (e) {
     var b = e.target.closest && e.target.closest("[data-theme-toggle]");

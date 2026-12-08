@@ -12,6 +12,7 @@ const dlCap = (window.claude && window.claude.use) ? window.claude.use("download
 
 let mupdf, Engine, EngineMod, ed = null, fileName = "document.pdf";
 const EPE = (window.EPE = window.EPE || { docId: null });
+let startTool = new URLSearchParams(location.search).get("tool");
 let complexReady = null;
 // Arabic / RTL support is loaded on first need: HarfBuzz shaper + Noto Arabic fonts (~1.6 MB)
 // fonts for other writing systems are fetched only when such letters are typed
@@ -77,6 +78,18 @@ async function boot() {
     window.__ready = true;
     window.dispatchEvent(new Event("epe-ready"));
     if (location.hash === "#sample") { $("#sample").click(); }
+    const qs = new URLSearchParams(location.search);
+    if (qs.get("open") === "handoff") {
+      try {
+        const { takeHandoff } = await import("./assets/handoff.js");
+        const h = await takeHandoff();
+        if (h && Date.now() - h.at < 10 * 60 * 1000) {
+          if (/[^\x00-\x7f]/.test(h.name)) ensureComplex().catch(() => {});
+          await openBytes(h.bytes, h.name);
+        }
+      } catch (e) { console.warn(e); }
+      history.replaceState(null, "", location.pathname);
+    }
   } catch (e) {
     console.error(e);
     lab.textContent = "The editing engine could not load in this browser (" + e.message + "). Try a recent Chrome, Edge, Firefox or Safari.";
@@ -100,6 +113,7 @@ async function openBytes(bytes, name, docId = null) {
   closeEditor(false); select(null);
   buildPages();
   updateUndo();
+  if (startTool) { const t = startTool; startTool = null; if (t === "sign") setTimeout(() => $("#tSign")?.click(), 300); else if (t === "text") setTimeout(() => $("#tText").click(), 0); }
   toast(`Opened ${fileName} · ${ed.pageCount()} page${ed.pageCount() > 1 ? "s" : ""}. Click any text to edit it.`);
 }
 async function openFile(f) {

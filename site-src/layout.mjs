@@ -1,0 +1,155 @@
+// Shared page shell for generated pages (site-src/gen.mjs) and server-rendered blog pages (api/*.js).
+export const SITE = "https://exactpdfedit.com";
+export const LANGS = ["en", "ar", "tr"];
+export const LANG_NAME = { en: "English", ar: "العربية", tr: "Türkçe" };
+export const prefix = (lang) => (lang === "en" ? "" : "/" + lang);
+export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+// Use-case pages: slug -> title per language (the page bodies live in usecases.mjs).
+export const TOOLS = [
+  { slug: "edit-text-in-pdf", t: { en: "Edit text in PDF", ar: "تعديل نص PDF", tr: "PDF'de metin düzenleme" } },
+  { slug: "edit-pdf-without-adobe", t: { en: "Edit PDF without Adobe", ar: "تعديل PDF بدون Adobe", tr: "Adobe olmadan PDF düzenleme" } },
+  { slug: "edit-arabic-pdf", t: { en: "Edit Arabic PDF", ar: "تعديل ملف PDF عربي", tr: "Arapça PDF düzenleme" } },
+  { slug: "change-font-in-pdf", t: { en: "Change font in PDF", ar: "تغيير الخط في PDF", tr: "PDF'de yazı tipi değiştirme" } },
+  { slug: "sign-pdf", t: { en: "Sign PDF free", ar: "توقيع PDF مجانًا", tr: "Ücretsiz PDF imzalama" } },
+  { slug: "add-text-to-pdf", t: { en: "Add text to PDF", ar: "إضافة نص إلى PDF", tr: "PDF'ye metin ekleme" } },
+];
+
+export const UI = {
+  en: {
+    home: "ExactPDFEdit home", features: "Features", languages: "Languages", blog: "Blog", faq: "FAQ",
+    open: "Open the editor", signin: "Sign in", myfiles: "My files", light: "Switch to light mode", dark: "Switch to dark mode",
+    product: "Product", tools: "Tools", legal: "Legal", contact: "Contact", editor: "Editor",
+    privacy: "Privacy", terms: "Terms", licenses: "Open-source licenses",
+    tagline: "Edit the text already in your PDF, free, right in your browser.",
+    fine: "Free PDF text editing in your browser.",
+    choose: "Choose a PDF", dropHint: "or drop it here. It opens in the editor; your file is not uploaded.",
+    notPdf: "Please choose a PDF file.", language: "Language",
+    blogTitle: "ExactPDFEdit blog", blogLede: "Guides and tips for editing, signing and fixing PDFs.",
+    noPosts: "No posts yet. Check back soon.", readMore: "Read", minRead: "min read",
+    postCta: "Fix your own PDF now, free.", backToBlog: "All posts", notFound: "We couldn't find that post.",
+  },
+  ar: {
+    home: "الصفحة الرئيسية لـ ExactPDFEdit", features: "المزايا", languages: "اللغات", blog: "المدونة", faq: "الأسئلة الشائعة",
+    open: "افتح المحرّر", signin: "تسجيل الدخول", myfiles: "ملفاتي", light: "التبديل إلى الوضع الفاتح", dark: "التبديل إلى الوضع الداكن",
+    product: "المنتج", tools: "الأدوات", legal: "قانوني", contact: "تواصل معنا", editor: "المحرّر",
+    privacy: "الخصوصية", terms: "الشروط", licenses: "تراخيص المصادر المفتوحة",
+    tagline: "عدّل النص الموجود في ملف PDF مجانًا، داخل متصفحك مباشرة.",
+    fine: "تعديل نصوص PDF مجانًا في متصفحك.",
+    choose: "اختر ملف PDF", dropHint: "أو أفلته هنا. سيُفتح في المحرّر، ولا يُرفع ملفك إلى أي خادم.",
+    notPdf: "يرجى اختيار ملف PDF.", language: "اللغة",
+    blogTitle: "مدونة ExactPDFEdit", blogLede: "شروحات ونصائح لتعديل ملفات PDF وتوقيعها وإصلاحها.",
+    noPosts: "لا توجد مقالات بعد. تابعنا قريبًا.", readMore: "اقرأ", minRead: "دقائق قراءة",
+    postCta: "عدّل ملفك الآن مجانًا.", backToBlog: "كل المقالات", notFound: "لم نجد هذا المقال.",
+  },
+  tr: {
+    home: "ExactPDFEdit ana sayfa", features: "Özellikler", languages: "Diller", blog: "Blog", faq: "SSS",
+    open: "Düzenleyiciyi aç", signin: "Giriş yap", myfiles: "Dosyalarım", light: "Açık temaya geç", dark: "Koyu temaya geç",
+    product: "Ürün", tools: "Araçlar", legal: "Yasal", contact: "İletişim", editor: "Düzenleyici",
+    privacy: "Gizlilik", terms: "Koşullar", licenses: "Açık kaynak lisansları",
+    tagline: "PDF'nizdeki mevcut metni ücretsiz düzenleyin, doğrudan tarayıcınızda.",
+    fine: "Tarayıcınızda ücretsiz PDF metin düzenleme.",
+    choose: "PDF seçin", dropHint: "ya da buraya bırakın. Düzenleyicide açılır; dosyanız yüklenmez.",
+    notPdf: "Lütfen bir PDF dosyası seçin.", language: "Dil",
+    blogTitle: "ExactPDFEdit blog", blogLede: "PDF düzenleme, imzalama ve düzeltme için rehberler ve ipuçları.",
+    noPosts: "Henüz yazı yok. Yakında tekrar bakın.", readMore: "Oku", minRead: "dk okuma",
+    postCta: "Kendi PDF'nizi şimdi ücretsiz düzeltin.", backToBlog: "Tüm yazılar", notFound: "Bu yazıyı bulamadık.",
+  },
+};
+
+const ICON_SUN = '<svg class="i sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
+const ICON_MOON = '<svg class="i moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z"/></svg>';
+
+// alt: { en: "/path", ar: "/ar/path", tr: "/tr/path" } for hreflang and the language switch
+export function langSwitch(lang, alt) {
+  return `<nav class="langsw" aria-label="${esc(UI[lang].language)}">${LANGS.filter((l) => alt[l]).map((l) =>
+    `<a href="${esc(alt[l])}" hreflang="${l}" lang="${l}"${l === lang ? ' aria-current="true"' : ""}>${LANG_NAME[l]}</a>`).join("")}</nav>`;
+}
+
+export function head({ lang, title, description, path, alt, extraHead = "", noindex = false, jsonld = null, ogType = "website", image = "" }) {
+  const dir = lang === "ar" ? "rtl" : "ltr";
+  const fonts = lang === "ar"
+    ? "family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Noto+Naskh+Arabic:wght@500"
+    : "family=IBM+Plex+Sans:wght@400;500;600&family=Noto+Naskh+Arabic:wght@500";
+  const alts = alt ? LANGS.filter((l) => alt[l]).map((l) => `<link rel="alternate" hreflang="${l}" href="${SITE}${esc(alt[l])}">`).join("\n") +
+    (alt.en ? `\n<link rel="alternate" hreflang="x-default" href="${SITE}${esc(alt.en)}">` : "") : "";
+  return `<!DOCTYPE html>
+<html lang="${lang}" dir="${dir}" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(title)}</title>
+<meta name="description" content="${esc(description)}">
+${noindex ? '<meta name="robots" content="noindex">' : `<link rel="canonical" href="${SITE}${esc(path)}">`}
+${alts}
+<meta property="og:type" content="${ogType}">
+<meta property="og:site_name" content="ExactPDFEdit">
+<meta property="og:title" content="${esc(title)}">
+<meta property="og:description" content="${esc(description)}">
+<meta property="og:url" content="${SITE}${esc(path)}">
+<meta property="og:locale" content="${{ en: "en_US", ar: "ar_AR", tr: "tr_TR" }[lang]}">
+${image ? `<meta property="og:image" content="${esc(image)}">\n<meta name="twitter:card" content="summary_large_image">` : '<meta name="twitter:card" content="summary">'}
+<meta name="theme-color" content="#1c1d1f">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?${fonts}&display=swap" rel="stylesheet">
+<script src="/assets/theme.js"></script>
+<script src="/assets/nav-account.js"></script>
+<link rel="stylesheet" href="/assets/site.css">
+<link rel="stylesheet" href="/assets/account.css">
+${jsonld ? `<script type="application/ld+json">${JSON.stringify(jsonld).replace(/</g, "\\u003c")}</script>` : ""}
+${extraHead}
+</head>
+<body>`;
+}
+
+export function header(lang, alt) {
+  const u = UI[lang], P = prefix(lang);
+  return `
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="${P}/" aria-label="${esc(u.home)}"><b>T</b><span>Exact<i>PDF</i>Edit</span></a>
+    <nav class="nav" aria-label="Main">
+      <a href="${P}/#features">${esc(u.features)}</a><a href="${P}/#languages">${esc(u.languages)}</a><a href="${P}/blog">${esc(u.blog)}</a><a href="${P}/#faq">${esc(u.faq)}</a>
+    </nav>
+    <span class="grow"></span>
+    ${alt ? langSwitch(lang, alt) : ""}
+    <div data-account-lite data-l-signin="${esc(u.signin)}" data-l-files="${esc(u.myfiles)}"></div>
+    <button class="icon" data-theme-toggle aria-label="${esc(u.light)}" data-l-light="${esc(u.light)}" data-l-dark="${esc(u.dark)}">${ICON_SUN}${ICON_MOON}</button>
+    <a class="btn primary" href="/editor">${esc(u.open)}</a>
+  </div>
+</header>`;
+}
+
+export function footer(lang, alt) {
+  const u = UI[lang], P = prefix(lang);
+  return `
+<footer>
+  <div class="wrap">
+    <div class="cols cols5">
+      <div><a class="brand" href="${P}/"><b>T</b><span>Exact<i>PDF</i>Edit</span></a><p class="muted" style="margin:12px 0 0;max-width:36ch">${esc(u.tagline)}</p>${alt ? langSwitch(lang, alt) : ""}</div>
+      <div><h4>${esc(u.product)}</h4><ul><li><a href="/editor">${esc(u.editor)}</a></li><li><a href="${P}/#features">${esc(u.features)}</a></li><li><a href="${P}/blog">${esc(u.blog)}</a></li><li><a href="/files">${esc(u.myfiles)}</a></li></ul></div>
+      <div><h4>${esc(u.tools)}</h4><ul>${TOOLS.map((t) => `<li><a href="${P}/${t.slug}">${esc(t.t[lang])}</a></li>`).join("")}</ul></div>
+      <div><h4>${esc(u.legal)}</h4><ul><li><a href="/privacy">${esc(u.privacy)}</a></li><li><a href="/terms">${esc(u.terms)}</a></li><li><a href="/licenses">${esc(u.licenses)}</a></li></ul></div>
+      <div><h4>${esc(u.contact)}</h4><ul><li><a href="mailto:hello@exactpdfedit.com" dir="ltr">hello@exactpdfedit.com</a></li></ul></div>
+    </div>
+    <div class="fine"><span>© 2026 ExactPDFEdit</span><span>${esc(u.fine)}</span></div>
+  </div>
+</footer>`;
+}
+
+// "Choose a PDF" box: hands the file to the editor (assets/handoff.js), optionally starting a tool.
+export function dropZone(lang, tool = "") {
+  const u = UI[lang];
+  return `<div class="dz" data-dropzone${tool ? ` data-tool="${esc(tool)}"` : ""} data-l-notpdf="${esc(u.notPdf)}">
+  <label class="btn primary big"><svg class="i" viewBox="0 0 24 24"><path d="M4 20h16M12 4v11M7 9l5-5 5 5"/></svg>${esc(u.choose)}<input type="file" accept="application/pdf,.pdf" hidden></label>
+  <p>${esc(u.dropHint)}</p>
+</div>`;
+}
+
+export const tail = (scripts = "") => `
+<script type="module" src="/assets/handoff.js"></script>
+${scripts}
+</body>
+</html>
+`;

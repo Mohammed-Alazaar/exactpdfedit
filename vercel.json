@@ -31,6 +31,37 @@
           "value": "strict-origin-when-cross-origin"
         }
       ]
+    },
+    {
+      "source": "/(admin|account|files)",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex"
+        }
+      ]
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/blog",
+      "destination": "/api/blog?lang=en"
+    },
+    {
+      "source": "/blog/:slug",
+      "destination": "/api/blog?lang=en&slug=:slug"
+    },
+    {
+      "source": "/:lang(ar|tr)/blog",
+      "destination": "/api/blog?lang=:lang"
+    },
+    {
+      "source": "/:lang(ar|tr)/blog/:slug",
+      "destination": "/api/blog?lang=:lang&slug=:slug"
+    },
+    {
+      "source": "/sitemap.xml",
+      "destination": "/api/sitemap"
     }
   ]
 }

@@ -156,6 +156,25 @@ Files are stored privately as `<user id>/<file id>.pdf|png`. Row-level security 
 read and change their own rows and files. Limits: 100 PDFs (50 MB each) and 20 signatures per user.
 Never put the secret / service_role key in this repository.
 
+## Website pages, languages and blog
+
+| Piece | File |
+|---|---|
+| Page generator (home + tool pages in en/ar/tr) | `site-src/gen.mjs` → run `npm run gen`, commit the output |
+| Shared header/footer/SEO tags, tool list, UI words | `site-src/layout.mjs` |
+| Home page text (3 languages) | `site-src/home.mjs` |
+| Tool landing pages text (3 languages) | `site-src/usecases.mjs` |
+| Blog pages (server-rendered for Google) | `api/blog.js` + `site-src/blog.mjs`, routes in `vercel.json` |
+| Sitemap with hreflang and blog posts | `api/sitemap.js` (served at /sitemap.xml) |
+| Admin dashboard (stats, users, blog editor) | `admin.html` at /admin |
+| Pass a chosen PDF from a landing page to the editor | `assets/handoff.js` (IndexedDB, never uploaded) |
+
+English lives at `/`, Arabic at `/ar/` (right-to-left), Turkish at `/tr/`. The editor UI is English for now.
+To add a tool page: add it to `TOOLS` in layout.mjs and its text to usecases.mjs, then `npm run gen`.
+Blog translations share one slug: `/blog/x`, `/ar/blog/x`, `/tr/blog/x` are linked with hreflang automatically.
+Make someone admin in Supabase SQL Editor:
+`update public.profiles set role = 'admin' where id = (select id from auth.users where email = 'them@example.com');`
+
 ## License
 
 MuPDF.js is licensed under **AGPL-3.0** (commercial licences are sold by Artifex).

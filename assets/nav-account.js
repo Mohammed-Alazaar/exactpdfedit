@@ -11,7 +11,11 @@
         if (/^sb-.*-auth-token$/.test(k) && localStorage.getItem(k)) { signed = true; break; }
       }
     } catch (e) {}
-    el.innerHTML = signed ? '<a class="acct-in" href="files.html">My files</a>' : '<a class="acct-in" href="account.html">Sign in</a>';
+    var a = document.createElement("a");
+    a.className = "acct-in";
+    a.href = signed ? "/files" : "/account";
+    a.textContent = signed ? (el.getAttribute("data-l-files") || "My files") : (el.getAttribute("data-l-signin") || "Sign in");
+    el.textContent = ""; el.appendChild(a);
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", run); else run();
 })();

@@ -1,0 +1,11 @@
+{
+  "name": "exactpdfedit",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "gen": "node site-src/gen.mjs"
+  },
+  "dependencies": {
+    "marked": "18.2.1"
+  }
+}

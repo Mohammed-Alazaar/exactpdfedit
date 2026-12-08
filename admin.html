@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin · ExactPDFEdit</title>
+<meta name="claude:search" content="The ExactPDFEdit admin dashboard: site statistics, a list of registered users, and a blog editor to write, preview and publish posts in English, Arabic and Turkish.">
+<meta name="description" content="ExactPDFEdit admin">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="/assets/theme.js"></script>
+<link rel="stylesheet" href="/assets/account.css">
+<link rel="stylesheet" href="/assets/site.css">
+<meta name="robots" content="noindex">
+<script src="/vendor/supabase-2.119.2.js"></script>
+<script src="/vendor/marked-18.2.1.js"></script>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="/" aria-label="ExactPDFEdit home"><b>T</b><span>Exact<i>PDF</i>Edit</span></a>
+    <nav class="nav" aria-label="Main">
+      <a href="/#features">Features</a><a href="/#languages">Languages</a><a href="/#faq">FAQ</a><a href="/privacy">Privacy</a>
+    </nav>
+    <span class="grow"></span>
+    <div data-account></div>
+    <button class="icon" data-theme-toggle aria-label="Switch to light mode">
+      <svg class="i sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      <svg class="i moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z"/></svg>
+    </button>
+    <a class="btn primary" href="/editor">Open the editor</a>
+  </div>
+</header>
+<main class="admin">
+  <div id="view"><p class="muted">Loading…</p></div>
+</main>
+<script type="module">
+import { sb, onUser, mountAccount, authForm, niceError, esc, fmtSize, fmtDate } from "/assets/auth.js";
+mountAccount(document.querySelector("[data-account]"));
+const view = document.getElementById("view");
+const LANGS = { en: "English", ar: "العربية", tr: "Türkçe" };
+const slugify = (t) => t.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/ı/g, "i").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 120);
+let me = null, tab = (location.hash.slice(1) || "overview");
+const fail = (el, e) => { el.innerHTML = `<p class="af-msg err">${esc(niceError(e))}</p>`; };
+
+async function render() {
+  if (!sb) { view.innerHTML = "<h1>Admin</h1><p>Supabase isn't available here.</p>"; return; }
+  if (!me) { view.innerHTML = `<h1>Admin</h1><p class="lede">Sign in with your admin account.</p><div class="card-auth"></div>`; authForm(view.querySelector(".card-auth")); return; }
+  const { data: prof, error } = await sb.from("profiles").select("role").eq("id", me.id).maybeSingle();
+  if (error || prof?.role !== "admin") {
+    view.innerHTML = `<h1>No access</h1><p class="lede">This page is only for admins. You're signed in as ${esc(me.email)}.</p><p class="muted">${error ? esc(niceError(error)) : ""}</p>`;
+    return;
+  }
+  view.innerHTML = `<h1>Admin</h1>
+    <div class="atabs" role="tablist">${["overview", "posts", "users"].map((t) => `<button role="tab" data-t="${t}" aria-selected="${tab === t}">${{ overview: "Overview", posts: "Blog posts", users: "Users" }[t]}</button>`).join("")}</div>
+    <div id="pane"></div>`;
+  view.querySelectorAll("[data-t]").forEach((b) => (b.onclick = () => { tab = b.dataset.t; history.replaceState(null, "", "#" + tab); render(); }));
+  const pane = view.querySelector("#pane");
+  if (tab === "posts") return posts(pane);
+  if (tab === "users") return users(pane);
+  return overview(pane);
+}
+
+async function overview(pane) {
+  pane.innerHTML = `<p class="muted">Loading…</p>`;
+  const { data, error } = await sb.rpc("admin_stats");
+  if (error) return fail(pane, error);
+  const s = data;
+  pane.innerHTML = `<div class="stats">
+    <div class="stat"><b>${s.users}</b><span>Users</span></div>
+    <div class="stat"><b>${s.users_7d}</b><span>New users, last 7 days</span></div>
+    <div class="stat"><b>${s.documents}</b><span>Saved PDFs</span></div>
+    <div class="stat"><b>${fmtSize(+s.storage_bytes)}</b><span>PDF storage used</span></div>
+    <div class="stat"><b>${s.signatures}</b><span>Saved signatures</span></div>
+    <div class="stat"><b>${s.posts_published}</b><span>Published posts</span></div>
+    <div class="stat"><b>${s.posts_draft}</b><span>Draft posts</span></div>
+  </div>
+  <p class="muted" style="margin-top:18px">Free Supabase plan: 1 GB file storage and 50,000 monthly active users.</p>`;
+}
+
+async function users(pane) {
+  pane.innerHTML = `<p class="muted">Loading…</p>`;
+  const { data, error } = await sb.rpc("admin_list_users");
+  if (error) return fail(pane, error);
+  pane.innerHTML = `<div class="toolbar"><input type="search" placeholder="Search by email or name" aria-label="Search users"><span class="muted">${data.length} users</span></div><div class="tw"></div>`;
+  const draw = (q = "") => {
+    const rows = data.filter((u) => !q || (u.email + " " + (u.display_name || "")).toLowerCase().includes(q.toLowerCase()));
+    pane.querySelector(".tw").innerHTML = `<table class="atable stack"><thead><tr><th>Email</th><th>Name</th><th>Role</th><th>Joined</th><th>Last sign-in</th><th>PDFs</th><th>Signatures</th></tr></thead><tbody>${rows.map((u) => `
+      <tr><td data-l="Email">${esc(u.email)}</td><td data-l="Name">${esc(u.display_name || "")}</td><td data-l="Role">${u.role === "admin" ? '<span class="pill-s adm">admin</span>' : "user"}</td>
+      <td data-l="Joined">${fmtDate(u.created_at)}</td><td data-l="Last sign-in">${u.last_sign_in_at ? fmtDate(u.last_sign_in_at) : "never"}</td><td data-l="PDFs" class="num">${u.documents}</td><td data-l="Signatures" class="num">${u.signatures}</td></tr>`).join("")}</tbody></table>`;
+  };
+  pane.querySelector("input").oninput = (e) => draw(e.target.value);
+  draw();
+}
+
+async function posts(pane) {
+  const id = new URLSearchParams(location.search).get("post");
+  if (id) return editPost(pane, id === "new" ? null : id);
+  pane.innerHTML = `<p class="muted">Loading…</p>`;
+  const { data, error } = await sb.from("posts").select("id,lang,slug,title,status,published_at,updated_at").order("updated_at", { ascending: false });
+  if (error) return fail(pane, error);
+  pane.innerHTML = `<div class="toolbar"><button class="btn primary" id="new">New post</button><span class="muted">Translations share the same slug in each language.</span></div>
+    ${data.length ? `<table class="atable stack"><thead><tr><th>Title</th><th>Language</th><th>Status</th><th>Updated</th><th></th></tr></thead><tbody>${data.map((p) => `
+      <tr><td data-l="Title"><a href="?post=${p.id}#posts" style="color:var(--ink)"><b>${esc(p.title)}</b></a><div class="muted" style="font-size:13px">/${p.lang === "en" ? "" : p.lang + "/"}blog/${esc(p.slug)}</div></td>
+      <td data-l="Language">${LANGS[p.lang]}</td><td data-l="Status"><span class="pill-s ${p.status === "published" ? "pub" : ""}">${p.status}</span></td><td data-l="Updated">${fmtDate(p.updated_at)}</td>
+      <td data-l="" style="text-align:end"><a class="btn sm" href="?post=${p.id}#posts">Edit</a> ${p.status === "published" ? `<a class="btn sm" href="/${p.lang === "en" ? "" : p.lang + "/"}blog/${esc(p.slug)}" target="_blank" rel="noopener">View</a>` : ""}</td></tr>`).join("")}</tbody></table>`
+      : `<div class="empty"><p>No posts yet. Write the first one.</p></div>`}`;
+  pane.querySelector("#new").onclick = () => { location.search = "?post=new"; };
+}
+
+async function uploadImage(file) {
+  const ext = (file.name.split(".").pop() || "png").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const path = `${new Date().toISOString().slice(0, 7)}/${crypto.randomUUID()}.${ext}`;
+  const { error } = await sb.storage.from("blog").upload(path, file, { contentType: file.type, upsert: false });
+  if (error) throw error;
+  return sb.storage.from("blog").getPublicUrl(path).data.publicUrl;
+}
+
+async function editPost(pane, id) {
+  let p = { lang: "en", slug: "", title: "", description: "", cover_url: "", body_md: "", status: "draft", published_at: null };
+  if (id) {
+    const { data, error } = await sb.from("posts").select("*").eq("id", id).maybeSingle();
+    if (error || !data) return fail(pane, error || "Post not found.");
+    p = data;
+  }
+  let slugTouched = !!p.slug;
+  pane.innerHTML = `<p><a href="/admin#posts" class="af-link">← All posts</a></p>
+  <form class="pf" novalidate>
+    <div class="main">
+      <label>Title <input name="title" maxlength="200" required value="${esc(p.title)}"></label>
+      <label>Slug (the address) <input name="slug" maxlength="120" pattern="[a-z0-9]+(-[a-z0-9]+)*" value="${esc(p.slug)}" dir="ltr"><span class="count">Lowercase English letters, numbers and dashes. Use the same slug for the Arabic and Turkish translation.</span></label>
+      <label>Description (shown in Google, ~155 characters) <textarea name="description" maxlength="300" style="min-height:80px;font-family:inherit">${esc(p.description)}</textarea><span class="count" id="dc"></span></label>
+      <div class="mdbar" role="toolbar" aria-label="Formatting">
+        <button type="button" data-md="## ">Heading</button><button type="button" data-md="**" data-wrap>Bold</button><button type="button" data-md="*" data-wrap>Italic</button>
+        <button type="button" data-md="- ">List</button><button type="button" data-link>Link</button>
+        <label class="btn sm" style="min-height:34px;font-size:13px;font-weight:400;display:inline-flex;border:1px solid var(--line);border-radius:8px;cursor:pointer;padding:0 10px">Image<input type="file" accept="image/*" hidden data-img></label>
+        <span style="flex:1"></span><button type="button" data-prev aria-pressed="false">Preview</button>
+      </div>
+      <textarea name="body_md" placeholder="Write in Markdown. ## for headings, **bold**, - lists, [text](https://link)">${esc(p.body_md)}</textarea>
+      <div class="preview md" hidden></div>
+    </div>
+    <div class="side">
+      <label>Language <select name="lang">${Object.entries(LANGS).map(([k, v]) => `<option value="${k}"${p.lang === k ? " selected" : ""}>${v}</option>`).join("")}</select></label>
+      <label>Status <select name="status"><option value="draft"${p.status === "draft" ? " selected" : ""}>Draft (hidden)</option><option value="published"${p.status === "published" ? " selected" : ""}>Published</option></select></label>
+      <label>Cover image <div class="cover-prev" id="cp"${p.cover_url ? ` style="background-image:url('${esc(p.cover_url)}')"` : ""}>${p.cover_url ? "" : "No cover"}</div>
+        <input type="file" accept="image/*" data-cover></label>
+      ${p.cover_url ? `<button type="button" class="btn sm" data-nocover>Remove cover</button>` : ""}
+      <div class="af-msg" role="status" aria-live="polite"></div>
+      <button class="btn primary" type="submit">Save</button>
+      ${id ? `<button type="button" class="btn sm" data-del>Delete post</button>` : ""}
+      ${p.status === "published" ? `<a class="btn sm" target="_blank" rel="noopener" href="/${p.lang === "en" ? "" : p.lang + "/"}blog/${esc(p.slug)}">View on site</a>` : ""}
+    </div>
+  </form>`;
+  const f = pane.querySelector("form"), msg = pane.querySelector(".af-msg"), ta = f.body_md, prev = pane.querySelector(".preview");
+  const say = (m, k = "err") => { msg.className = "af-msg " + k; msg.textContent = m; };
+  const dc = () => { pane.querySelector("#dc").textContent = f.description.value.length + " characters"; };
+  f.description.oninput = dc; dc();
+  f.title.oninput = () => { if (!slugTouched && f.lang.value !== "ar") f.slug.value = slugify(f.title.value); };
+  f.slug.oninput = () => { slugTouched = true; };
+  f.dir = f.lang.value === "ar" ? "rtl" : "ltr";
+  f.lang.onchange = () => { ta.dir = f.title.dir = f.description.dir = f.lang.value === "ar" ? "rtl" : "ltr"; };
+  f.lang.onchange();
+  const insert = (before, after = "") => {
+    const a = ta.selectionStart, b = ta.selectionEnd, sel = ta.value.slice(a, b);
+    ta.setRangeText(before + sel + after, a, b, "end"); ta.focus();
+  };
+  pane.querySelectorAll("[data-md]").forEach((b) => (b.onclick = () => (b.hasAttribute("data-wrap") ? insert(b.dataset.md, b.dataset.md) : insert(b.dataset.md))));
+  pane.querySelector("[data-link]").onclick = () => insert("[", "](https://)");
+  pane.querySelector("[data-img]").onchange = async (e) => {
+    const file = e.target.files[0]; if (!file) return; say("Uploading image…", "");
+    try { const url = await uploadImage(file); insert(`![${file.name.replace(/\.[^.]+$/, "")}](${url})\n`); say("Image added.", "ok"); } catch (err) { say(niceError(err)); }
+  };
+  pane.querySelector("[data-prev]").onclick = (e) => {
+    const on = prev.hidden; prev.hidden = !on; ta.hidden = on; e.target.setAttribute("aria-pressed", String(on));
+    if (on) { prev.dir = ta.dir; prev.innerHTML = window.marked ? window.marked.parse(ta.value) : esc(ta.value); }
+  };
+  pane.querySelector("[data-cover]").onchange = async (e) => {
+    const file = e.target.files[0]; if (!file) return; say("Uploading cover…", "");
+    try { p.cover_url = await uploadImage(file); const cp = pane.querySelector("#cp"); cp.style.backgroundImage = `url('${p.cover_url}')`; cp.textContent = ""; say("Cover uploaded. Press Save.", "ok"); } catch (err) { say(niceError(err)); }
+  };
+  pane.querySelector("[data-nocover]")?.addEventListener("click", () => { p.cover_url = null; const cp = pane.querySelector("#cp"); cp.style.backgroundImage = ""; cp.textContent = "No cover"; });
+  pane.querySelector("[data-del]")?.addEventListener("click", async (e) => {
+    const b = e.target;
+    if (b.dataset.sure !== "1") { b.dataset.sure = "1"; b.textContent = "Delete for good?"; b.classList.add("danger"); return; }
+    const { error } = await sb.from("posts").delete().eq("id", id);
+    if (error) return say(niceError(error));
+    location.href = "/admin#posts";
+  });
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    const row = { lang: f.lang.value, slug: f.slug.value.trim(), title: f.title.value.trim(), description: f.description.value.trim(), body_md: ta.value, status: f.status.value, cover_url: p.cover_url || null, updated_at: new Date().toISOString() };
+    if (!row.title) return say("Add a title.");
+    if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(row.slug)) return say("The slug can only use lowercase English letters, numbers and single dashes.");
+    if (row.status === "published" && !p.published_at) row.published_at = new Date().toISOString();
+    const btn = f.querySelector("[type=submit]"); btn.disabled = true; say("Saving…", "");
+    const q = id ? sb.from("posts").update(row).eq("id", id).select().single() : sb.from("posts").insert(row).select().single();
+    const { data, error } = await q;
+    btn.disabled = false;
+    if (error) return say(/duplicate key|unique/i.test(error.message) ? "A post with this slug already exists in this language." : niceError(error));
+    p = data;
+    say(row.status === "published" ? "Saved and published. It can take up to 5 minutes to appear on the blog." : "Saved as draft.", "ok");
+    if (!id) history.replaceState(null, "", "?post=" + data.id + "#posts"), (id = data.id);
+  };
+}
+
+if (sb) onUser((u) => { me = u; render(); }); else render();
+</script>
+<footer>
+  <div class="wrap">
+    <div class="cols">
+      <div><a class="brand" href="/"><b>T</b><span>Exact<i>PDF</i>Edit</span></a><p class="muted" style="margin:12px 0 0;max-width:36ch">Edit the text already in your PDF, free, right in your browser.</p></div>
+      <div><h4>Product</h4><ul><li><a href="/editor">Editor</a></li><li><a href="/#features">Features</a></li><li><a href="/#languages">Languages</a></li><li><a href="/#faq">FAQ</a></li></ul></div>
+      <div><h4>Legal</h4><ul><li><a href="/privacy">Privacy</a></li><li><a href="/terms">Terms</a></li><li><a href="/licenses">Open-source licenses</a></li></ul></div>
+      <div><h4>Contact</h4><ul><li><a href="mailto:hello@exactpdfedit.com">hello@exactpdfedit.com</a></li></ul></div>
+    </div>
+    <div class="fine"><span>© 2026 ExactPDFEdit</span><span>Free PDF text editing in your browser.</span></div>
+  </div>
+</footer>
+</body>
+</html>

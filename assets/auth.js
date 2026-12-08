@@ -43,7 +43,7 @@ export function mountAccount(root, { next } = {}) {
   const render = (u) => {
     if (!sb) { root.innerHTML = ""; return; }
     if (!u) {
-      root.innerHTML = `<a class="acct-in" href="account.html?next=${encodeURIComponent(here)}">Sign in</a>`;
+      root.innerHTML = `<a class="acct-in" href="/account?next=${encodeURIComponent(here)}">Sign in</a>`;
       return;
     }
     const name = u.user_metadata?.display_name || u.email || "Account";
@@ -51,9 +51,9 @@ export function mountAccount(root, { next } = {}) {
       <button class="acct-btn" aria-haspopup="menu" aria-expanded="false" title="${esc(u.email)}"><span class="av">${esc(name.trim()[0] || "?").toUpperCase()}</span><span class="acct-name">${esc(name)}</span></button>
       <div class="acct-menu" role="menu" hidden>
         <div class="acct-who">${esc(u.email)}</div>
-        <a role="menuitem" href="files.html">My files</a>
-        <a role="menuitem" href="files.html#signatures">My signatures</a>
-        <a role="menuitem" href="account.html">Account settings</a>
+        <a role="menuitem" href="/files">My files</a>
+        <a role="menuitem" href="/files#signatures">My signatures</a>
+        <a role="menuitem" href="/account">Account settings</a>
         <button role="menuitem" data-signout>Sign out</button>
       </div></div>`;
     const btn = root.querySelector(".acct-btn"), menu = root.querySelector(".acct-menu");
@@ -86,7 +86,7 @@ export function authForm(el, { onDone, startWith = "signin" } = {}) {
         ${tab === "signup" ? `<label>Name <input name="name" autocomplete="name" maxlength="60" placeholder="What should we call you?"></label>` : ""}
         <label>Email <input name="email" type="email" autocomplete="email" required></label>
         ${tab !== "reset" ? `<label>Password <input name="password" type="password" autocomplete="${tab === "signup" ? "new-password" : "current-password"}" minlength="8" required></label>` : ""}
-        ${tab === "signup" ? `<p class="af-note">At least 8 characters. By creating an account you agree to the <a href="terms.html">terms</a> and <a href="privacy.html">privacy policy</a>.</p>` : ""}
+        ${tab === "signup" ? `<p class="af-note">At least 8 characters. By creating an account you agree to the <a href="/terms">terms</a> and <a href="/privacy">privacy policy</a>.</p>` : ""}
         <div class="af-msg ${kind}" role="status" aria-live="polite">${esc(msg)}</div>
         <button class="btn primary af-go" type="submit">${t.btn}</button>
         ${tab === "signin" ? `<button type="button" class="af-link" data-tab="reset">Forgot your password?</button>` : ""}
@@ -110,13 +110,13 @@ export function authForm(el, { onDone, startWith = "signin" } = {}) {
         } else if (tab === "signup") {
           const { data, error } = await sb.auth.signUp({
             email, password: pw,
-            options: { data: { display_name: f.name.value.trim() || undefined }, emailRedirectTo: new URL("account.html", location.href).href },
+            options: { data: { display_name: f.name.value.trim() || undefined }, emailRedirectTo: new URL("/account", location.origin).href },
           });
           if (error) throw error;
           if (data.session) { onDone && onDone(data.user); say("Account created. You're signed in.", "ok"); }
           else { tab = "signin"; draw("Check your inbox: we sent a link to confirm your email. Then sign in here.", "ok"); }
         } else {
-          const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: new URL("account.html", location.href).href });
+          const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: new URL("/account", location.origin).href });
           if (error) throw error;
           say("If that email has an account, a reset link is on its way.", "ok");
         }

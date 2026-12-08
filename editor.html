@@ -6,10 +6,10 @@
 <title>Editor · ExactPDFEdit</title>
 <meta name="claude:search" content="The ExactPDFEdit editor: a free in-browser PDF editor. Open a PDF in any of many languages, click any existing line of text to retype it in place with the same font, size and colour, add or delete text and images, then download the edited PDF. Works like a lightweight Acrobat-style text editor; files never leave the browser.">
 <meta name="description" content="Free online PDF text editor. Click any line in your PDF and retype it in the same font, size and colour. Runs in your browser; your file is never uploaded.">
-<link rel="canonical" href="https://exactpdfedit.com/editor.html">
-<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
-<script src="assets/theme.js"></script>
-<link rel="stylesheet" href="assets/account.css">
+<link rel="canonical" href="https://exactpdfedit.com/editor">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<script src="/assets/theme.js"></script>
+<link rel="stylesheet" href="/assets/account.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Noto+Naskh+Arabic:wght@400;700&family=Noto+Sans+Arabic:wght@400;700&family=Caveat:wght@600&family=Dancing+Script:wght@600&family=Great+Vibes&family=Homemade+Apple&display=swap" rel="stylesheet">
 <style>
@@ -139,7 +139,7 @@ aside p{font-size:14px;margin:0 0 8px}
 </head>
 <body class="mode-edit">
 <header>
-  <a class="brand" href="index.html" title="ExactPDFEdit home"><b>T</b><span>Exact<i>PDF</i>Edit</span></a>
+  <a class="brand" href="/" title="ExactPDFEdit home"><b>T</b><span>Exact<i>PDF</i>Edit</span></a>
   <label class="btn" title="Open a PDF"><svg class="i" viewBox="0 0 24 24"><path d="M4 20h16M12 4v11M7 9l5-5 5 5"/></svg><span class="lbl">Open PDF</span><input id="file" type="file" accept="application/pdf,.pdf" hidden></label>
   <div class="sep"></div>
   <div class="tools" role="toolbar" aria-label="Tools">
@@ -192,7 +192,7 @@ aside p{font-size:14px;margin:0 0 8px}
         <li><b>Add text</b>: drag a box on the page (text wraps inside it) or just click for one line. In a drawn box Enter starts a new line and Ctrl+Enter (or clicking outside) finishes; for a single line Enter finishes and Shift+Enter adds a line. Click <b>Add text</b> again or press Esc to stop adding.</li>
         <li><b>Add image</b>: pick a PNG or JPG, then drag a box on the page.</li>
         <li><b>Sign</b>: draw, type or upload your signature, then drag a box where it goes. Signed in, you can save it for next time.</li>
-        <li><b>Save</b> keeps the PDF in your account (free) so you can reopen it from <a href="files.html">My files</a>.</li>
+        <li><b>Save</b> keeps the PDF in your account (free) so you can reopen it from <a href="/files">My files</a>.</li>
         <li><b>Add page</b> adds a blank page after the one you are looking at. Each page has a "Delete page" link above it.</li>
       </ul>
     </div>
@@ -202,13 +202,13 @@ aside p{font-size:14px;margin:0 0 8px}
       <p>Most PDFs only embed the letters they use (a "subset" font). If you type a letter that isn't in the file, that line switches to the closest standard font (Helvetica, Times or Courier) and we tell you.</p>
       <p><b>Arabic</b> is written right-to-left with properly joined letters, and mixes with English and numbers. New Arabic words use Noto Naskh Arabic or Noto Sans Arabic (matched to the original style), because the file's own Arabic font can't be reused for new words.</p>
       <p class="muted">Edits are one line at a time: text does not reflow into the next line. Rotated text and scanned pages are not supported yet.</p>
-      <p class="muted" style="font-size:13px"><a href="index.html" style="color:inherit">Home</a> · <a href="privacy.html" style="color:inherit">Privacy</a> · <a href="terms.html" style="color:inherit">Terms</a> · <a href="licenses.html" style="color:inherit">Licenses</a></p>
+      <p class="muted" style="font-size:13px"><a href="/" style="color:inherit">Home</a> · <a href="/privacy" style="color:inherit">Privacy</a> · <a href="/terms" style="color:inherit">Terms</a> · <a href="/licenses" style="color:inherit">Licenses</a></p>
     </div>
   </aside>
 </main>
 <div id="toast" role="status" aria-live="polite"></div>
-<script type="module" src="app.js"></script>
-<script src="vendor/supabase-2.119.2.js"></script>
-<script type="module" src="assets/editor-cloud.js"></script>
+<script type="module" src="/app.js"></script>
+<script src="/vendor/supabase-2.119.2.js"></script>
+<script type="module" src="/assets/editor-cloud.js"></script>
 </body>
 </html>

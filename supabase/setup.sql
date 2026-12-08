@@ -135,3 +135,99 @@ begin
 end $$;
 revoke all on function public.delete_my_account() from public, anon;
 grant execute on function public.delete_my_account() to authenticated;
+
+-- ============================================================
+-- 6. Admin role. Make yourself admin once, after signing up on the site:
+--    update public.profiles set role = 'admin'
+--    where id = (select id from auth.users where email = 'you@example.com');
+alter table public.profiles add column if not exists role text not null default 'user';
+alter table public.profiles drop constraint if exists profiles_role_check;
+alter table public.profiles add constraint profiles_role_check check (role in ('user', 'admin'));
+
+create or replace function public.is_admin()
+returns boolean language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.profiles where id = auth.uid() and role = 'admin');
+$$;
+grant execute on function public.is_admin() to anon, authenticated;
+
+-- 7. Blog posts. Translations of one post share the same slug in each language.
+create table if not exists public.posts (
+  id uuid primary key default gen_random_uuid(),
+  lang text not null default 'en' check (lang in ('en', 'ar', 'tr')),
+  slug text not null check (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$' and char_length(slug) <= 120),
+  title text not null check (char_length(title) between 1 and 200),
+  description text not null default '' check (char_length(description) <= 300),
+  cover_url text,
+  body_md text not null default '',
+  status text not null default 'draft' check (status in ('draft', 'published')),
+  published_at timestamptz,
+  author_id uuid default auth.uid() references auth.users (id) on delete set null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (lang, slug)
+);
+create index if not exists posts_list_idx on public.posts (lang, status, published_at desc);
+alter table public.posts enable row level security;
+
+drop policy if exists "posts: read published" on public.posts;
+create policy "posts: read published" on public.posts for select to anon, authenticated
+  using (status = 'published' and published_at <= now());
+drop policy if exists "posts: admins read all" on public.posts;
+create policy "posts: admins read all" on public.posts for select to authenticated using ((select public.is_admin()));
+drop policy if exists "posts: admins add" on public.posts;
+create policy "posts: admins add" on public.posts for insert to authenticated with check ((select public.is_admin()));
+drop policy if exists "posts: admins change" on public.posts;
+create policy "posts: admins change" on public.posts for update to authenticated using ((select public.is_admin())) with check ((select public.is_admin()));
+drop policy if exists "posts: admins delete" on public.posts;
+create policy "posts: admins delete" on public.posts for delete to authenticated using ((select public.is_admin()));
+
+grant select on public.posts to anon, authenticated;
+grant insert, update, delete on public.posts to authenticated;
+
+-- Public bucket for blog images; only admins can upload or delete.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('blog', 'blog', true, 5242880, array['image/png', 'image/jpeg', 'image/webp', 'image/gif'])
+on conflict (id) do update set public = excluded.public, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
+drop policy if exists "epe: admins add blog images" on storage.objects;
+create policy "epe: admins add blog images" on storage.objects for insert to authenticated
+  with check (bucket_id = 'blog' and (select public.is_admin()));
+drop policy if exists "epe: admins change blog images" on storage.objects;
+create policy "epe: admins change blog images" on storage.objects for update to authenticated
+  using (bucket_id = 'blog' and (select public.is_admin()));
+drop policy if exists "epe: admins delete blog images" on storage.objects;
+create policy "epe: admins delete blog images" on storage.objects for delete to authenticated
+  using (bucket_id = 'blog' and (select public.is_admin()));
+
+-- 8. Admin dashboard data (only answers for admins).
+create or replace function public.admin_list_users()
+returns table (id uuid, email text, display_name text, role text, created_at timestamptz, last_sign_in_at timestamptz, documents bigint, signatures bigint)
+language plpgsql stable security definer set search_path = '' as $$
+#variable_conflict use_column
+begin
+  if not public.is_admin() then raise exception 'admins only'; end if;
+  return query
+    select u.id, u.email::text, p.display_name, coalesce(p.role, 'user'), u.created_at, u.last_sign_in_at,
+      (select count(*) from public.documents d where d.user_id = u.id),
+      (select count(*) from public.signatures s where s.user_id = u.id)
+    from auth.users u left join public.profiles p on p.id = u.id
+    order by u.created_at desc;
+end $$;
+revoke all on function public.admin_list_users() from public, anon;
+grant execute on function public.admin_list_users() to authenticated;
+
+create or replace function public.admin_stats()
+returns json language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not public.is_admin() then raise exception 'admins only'; end if;
+  return json_build_object(
+    'users', (select count(*) from auth.users),
+    'users_7d', (select count(*) from auth.users where created_at > now() - interval '7 days'),
+    'documents', (select count(*) from public.documents),
+    'signatures', (select count(*) from public.signatures),
+    'storage_bytes', (select coalesce(sum(size_bytes), 0) from public.documents),
+    'posts_published', (select count(*) from public.posts where status = 'published'),
+    'posts_draft', (select count(*) from public.posts where status = 'draft')
+  );
+end $$;
+revoke all on function public.admin_stats() from public, anon;
+grant execute on function public.admin_stats() to authenticated;
