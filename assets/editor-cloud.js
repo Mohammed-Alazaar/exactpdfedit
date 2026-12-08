@@ -43,7 +43,7 @@ saveBtn.onclick = async () => {
   if (saving || !EPE.hasDoc()) return;
   if (!user() && !(await askSignIn("Saving keeps this PDF in your free account so you can open it again later."))) return;
   saving = true; saveBtn.disabled = true;
-  const label = saveBtn.querySelector(".lbl"); const was = label.textContent; label.textContent = "Saving…";
+  const label = saveBtn.querySelector(".olbl") && getComputedStyle(saveBtn.querySelector(".olbl")).display !== "none" ? saveBtn.querySelector(".olbl") : saveBtn.querySelector(".lbl"); const was = label.textContent; label.textContent = "Saving…";
   try {
     const bytes = EPE.buildBytes();
     const row = await saveDocument(bytes, { id: EPE.docId, name: EPE.fileName(), pages: EPE.pageCount() });
@@ -53,6 +53,46 @@ saveBtn.onclick = async () => {
   } catch (e) { toast("Couldn't save: " + niceError(e)); }
   finally { saving = false; label.textContent = was; syncSave(); }
 };
+
+// ---------- gentle account suggestion for people who aren't signed in ----------
+// Shown after a PDF is opened and after a download, at most once each per browser session,
+// never blocking anything. "Don't show again" turns it off for good.
+function suggestAccount(kind) {
+  if (!sb || user() || EPE.docId) return;
+  try {
+    if (localStorage.getItem("epe-nudge-off") || sessionStorage.getItem("epe-nudge-" + kind)) return;
+    sessionStorage.setItem("epe-nudge-" + kind, "1");
+  } catch { return; }
+  if (document.querySelector(".nudge-card")) return;
+  const c = document.createElement("div");
+  c.className = "nudge-card"; c.setAttribute("role", "dialog"); c.setAttribute("aria-label", "Keep your files");
+  c.innerHTML = `<button class="nc-x" type="button" aria-label="Close">×</button>
+    <h3>${kind === "download" ? "Downloaded. Want to keep a copy?" : "Keep your PDFs safe"}</h3>
+    <p>Create a free account to save your PDFs and signatures, and come back to them any time from any device.</p>
+    <div class="nc-b"><button class="primary nc-go" type="button">Create free account</button><button class="nc-later" type="button">Not now</button></div>
+    <button class="nc-off" type="button">Don't show this again</button>`;
+  const close = () => { c.classList.remove("on"); setTimeout(() => c.remove(), 200); };
+  c.querySelector(".nc-x").onclick = close;
+  c.querySelector(".nc-later").onclick = c.querySelector(".nc-x").onclick;
+  c.querySelector(".nc-off").onclick = () => { try { localStorage.setItem("epe-nudge-off", "1"); } catch {} close(); };
+  c.querySelector(".nc-go").onclick = async () => {
+    close();
+    const u = await askSignUp();
+    if (u && EPE.hasDoc()) { toast("Account ready. Saving this PDF to My files…"); saveBtn.click(); }
+  };
+  document.body.append(c);
+  requestAnimationFrame(() => c.classList.add("on"));
+}
+function askSignUp() {
+  return new Promise((resolve) => {
+    const d = dialog("Create your free account", `<p class="muted" style="margin:0 0 14px">Your edits stay open while you sign up.</p><div class="af-wrap"></div>`);
+    let done = null;
+    authForm($(".af-wrap", d), { startWith: "signup", confirmNext: "/files", onDone: (u) => { done = u; d.close(); } });
+    d.addEventListener("close", () => resolve(done));
+  });
+}
+window.addEventListener("epe-opened", (e) => { if (!(e.detail && e.detail.saved)) setTimeout(() => suggestAccount("open"), 5000); });
+window.addEventListener("epe-downloaded", () => setTimeout(() => suggestAccount("download"), 900));
 
 // ---------- open a saved file: editor.html?doc=<id> ----------
 async function openFromUrl() {

@@ -115,6 +115,7 @@ async function openBytes(bytes, name, docId = null) {
   updateUndo();
   if (startTool) { const t = startTool; startTool = null; if (t === "sign") setTimeout(() => $("#tSign")?.click(), 300); else if (t === "text") setTimeout(() => $("#tText").click(), 0); }
   toast(`Opened ${fileName} · ${ed.pageCount()} page${ed.pageCount() > 1 ? "s" : ""}. Click any text to edit it.`);
+  window.dispatchEvent(new CustomEvent("epe-opened", { detail: { saved: !!EPE.docId } }));
 }
 async function openFile(f) {
   if (!f) return;
@@ -277,7 +278,7 @@ function select(s) {
     box.prepend(row);
   }
   document.body.classList.toggle("has-sel", true);
-  $("#side").classList.remove("collapsed");
+  $("#side").classList.remove("full");
   // phones: keep the selected item visible above the bottom sheet
   if (matchMedia("(max-width:700px)").matches) setTimeout(() => {
     const t = document.querySelector(".editbox, .tf, .run.sel, .img.sel, .tbox.sel"); if (!t) return;
@@ -1124,7 +1125,7 @@ $("#dl").onclick = async () => {
   const name = fileName.replace(/\.pdf$/i, "") + "-edited.pdf";
   const cap = await dlCap;
   if (cap) {
-    try { await cap.save({ filename: name, data: new Blob([bytes], { type: "application/pdf" }) }); toast("Saved " + name); }
+    try { await cap.save({ filename: name, data: new Blob([bytes], { type: "application/pdf" }) }); toast("Saved " + name); window.dispatchEvent(new Event("epe-downloaded")); }
     catch (e) { if (e && e.code !== "declined") toast("Download unavailable here (" + (e.code || e.message) + ")."); }
     return;
   }
@@ -1132,6 +1133,7 @@ $("#dl").onclick = async () => {
   const a = document.createElement("a"); a.href = url; a.download = name; document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 4000);
   toast("Downloaded " + name);
+  window.dispatchEvent(new Event("epe-downloaded"));
 };
 
 // move the selection by a few points (arrow keys, and the arrow buttons in the panel)
@@ -1191,7 +1193,7 @@ const canShareFiles = (() => { try { return !!(navigator.canShare && navigator.c
 (function phoneBar() {
   const bar = $("#mbar");
   if (!bar) return;
-  $("#sheetgrip").onclick = () => $("#side").classList.toggle("collapsed");
+  $("#sheetgrip").onclick = () => $("#side").classList.toggle("full");
   if (!canShareFiles) bar.querySelector("[data-share]").remove();
   else bar.querySelector("[data-share]").onclick = shareDoc;
   for (const b of bar.querySelectorAll("[data-for]")) {
