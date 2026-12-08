@@ -1,0 +1,29 @@
+# Keeps the sitemap's page list in sync: whenever pages change on main, rebuild site-src/pages.gen.mjs
+# (and the generated pages) and commit the result if anything changed. Blog posts need nothing here:
+# /sitemap.xml reads published posts from Supabase on every request.
+name: Update sitemap page list
+on:
+  push:
+    branches: [main]
+    paths: ["**.html", "site-src/**", "!site-src/pages.gen.mjs"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  gen:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npm run gen
+      - name: Commit if changed
+        run: |
+          if [ -n "$(git status --porcelain)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add -A
+            git commit -m "Update generated pages and sitemap page list"
+            git push
+          fi

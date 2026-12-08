@@ -1,9 +1,8 @@
 // sitemap.xml: static pages in every language plus published blog posts.
-import { LANGS, TOOLS, SITE, prefix } from "../site-src/layout.mjs";
+import { LANGS, SITE, prefix } from "../site-src/layout.mjs";
+import PAGES from "../site-src/pages.gen.mjs";
 import { rest } from "../site-src/blog.mjs";
 
-// Bump when the static pages change meaningfully (home, tool pages, legal pages).
-const STATIC_LASTMOD = "2026-12-08";
 const x = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
 function entry(paths, lastmod) {
   // one <url> per language, each listing all language alternates
@@ -14,10 +13,16 @@ ${LANGS.filter((k) => paths[k]).map((k) => `    <xhtml:link rel="alternate" href
 
 export default async function handler(req, res) {
   const all = (p) => Object.fromEntries(LANGS.map((l) => [l, prefix(l) + p]));
-  const S = STATIC_LASTMOD;
-  const parts = [entry(all("/"), S), ...TOOLS.map((t) => entry(all("/" + t.slug), S)),
-    entry({ en: "/editor" }, S), entry({ en: "/privacy" }, S), entry({ en: "/terms" }, S), entry({ en: "/licenses" }, S)];
-  let newest = S;
+  // Static pages come from site-src/pages.gen.mjs (written by `npm run gen`), grouped into language versions.
+  const groups = new Map();
+  for (const p of PAGES) {
+    const base = p.path.replace(/^\/(ar|tr)(?=\/)/, "");
+    if (!groups.has(base)) groups.set(base, { paths: {}, lastmod: "" });
+    const g = groups.get(base); g.paths[p.lang] = p.path; if (p.lastmod > g.lastmod) g.lastmod = p.lastmod;
+  }
+  const parts = [...groups.entries()].sort(([a], [b]) => (a === "/" ? -1 : b === "/" ? 1 : 0)).map(([, g]) => entry(g.paths, g.lastmod));
+  let newest = PAGES.map((p) => p.lastmod).sort().pop() || "";
+  const blogAt = parts.length;
   try {
     const posts = await rest("posts?select=lang,slug,updated_at,published_at&status=eq.published&limit=5000");
     const bySlug = {};
@@ -29,7 +34,7 @@ export default async function handler(req, res) {
       parts.push(entry(paths, last));
     }
   } catch (e) { console.error(e); }
-  parts.splice(1 + TOOLS.length, 0, entry(all("/blog"), newest));
+  parts.splice(blogAt, 0, entry(all("/blog"), newest));
   res.setHeader("Content-Type", "application/xml; charset=utf-8");
   res.setHeader("Cache-Control", "public, s-maxage=600, stale-while-revalidate=86400");
   res.status(200).send(`<?xml version="1.0" encoding="UTF-8"?>

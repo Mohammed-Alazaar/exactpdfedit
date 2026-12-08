@@ -165,7 +165,7 @@ Never put the secret / service_role key in this repository.
 | Home page text (3 languages) | `site-src/home.mjs` |
 | Tool landing pages text (3 languages) | `site-src/usecases.mjs` |
 | Blog pages (server-rendered for Google) | `api/blog.js` + `site-src/blog.mjs`, routes in `vercel.json` |
-| Sitemap with hreflang and blog posts | `api/sitemap.js` (served at /sitemap.xml) |
+| Sitemap with hreflang and blog posts | `api/sitemap.js` (served at /sitemap.xml). Pages come from `site-src/pages.gen.mjs`, which `npm run gen` writes (a GitHub Action re-runs it on every push to main); published posts are read live from Supabase |
 | Admin dashboard (stats, users, blog editor) | `admin.html` at /admin |
 | Rich text blog editor | TinyMCE 8 from Tiny Cloud (free plan, open-source plugins only). Add every site domain under tiny.cloud → My account → Approved domains |
 | Starter blog posts | `content/posts/<slug>.<lang>.md` → `npm run seed-posts` → `supabase/seed-posts.sql` (run once in the SQL editor) |
