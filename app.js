@@ -552,13 +552,26 @@ async function restyle(p, run, ch, label) {
 // Text lines: click to type, drag to move.
 function bindRunPointer(p, run, d) {
   d.addEventListener("pointerdown", (e) => {
-    if (mode !== "edit" || e.button > 0) return;
+    if (mode !== "edit" || e.button > 0 || multiTouch()) return;
     e.stopPropagation();
     if (!run.editable) return;
     const start = ptOf(p, e);
-    let ghost = null, moved = false;
+    let ghost = null, moved = false, aborted = false;
     const Z = zoom;
+    // On touch screens a finger scrolls the page; press and hold a line (or select it first) to move it.
+    let canDrag = e.pointerType !== "touch" || (sel && sel.item === run), lp = 0;
+    const sx = e.clientX, sy = e.clientY;
+    if (!canDrag) lp = setTimeout(() => {
+      if (aborted || multiTouch()) return;
+      canDrag = true; d._lpArmed = true; d.classList.add("sel", "lp");
+      try { d.setPointerCapture(e.pointerId); } catch {}
+      try { navigator.vibrate && navigator.vibrate(12); } catch {}
+    }, 380);
+    const abort = () => { aborted = true; clearTimeout(lp); d._lpArmed = false; d.classList.remove("lp"); d.style.transform = ""; if (ghost) ghost.remove(); ghost = null; moved = false; };
     const move = (ev) => {
+      if (aborted) return;
+      if (multiTouch()) return abort();
+      if (!canDrag) { if (Math.hypot(ev.clientX - sx, ev.clientY - sy) > 8) clearTimeout(lp); return; }
       const pt = ptOf(p, ev);
       const dx = pt[0] - start[0], dy = pt[1] - start[1];
       if (!moved && Math.hypot(dx, dy) * Z < 5) return;
@@ -573,16 +586,21 @@ function bindRunPointer(p, run, d) {
     };
     const up = (ev) => {
       d.removeEventListener("pointermove", move); d.removeEventListener("pointerup", up); d.removeEventListener("pointercancel", up);
+      clearTimeout(lp); d._lpArmed = false; d.classList.remove("lp");
+      if (aborted) return;
       if (!moved) { if (ev.type === "pointerup") openRunEditor(p, run, d); return; }
       const pt = ptOf(p, ev);
       const dx = pt[0] - start[0], dy = pt[1] - start[1];
       ghost.keep = true;
       restyle(p, run, { dx, dy }, "Move text").finally(() => ghost.remove());
     };
-    d.setPointerCapture(e.pointerId);
+    if (canDrag) d.setPointerCapture(e.pointerId);
     d.addEventListener("pointermove", move); d.addEventListener("pointerup", up); d.addEventListener("pointercancel", up);
   });
   d.addEventListener("click", (e) => e.stopPropagation());
+  // once a press-and-hold has armed a move, stop the page from scrolling under the finger
+  d.addEventListener("touchmove", (e) => { if (d._lpArmed && e.touches.length === 1) e.preventDefault(); }, { passive: false });
+  d.addEventListener("contextmenu", (e) => e.preventDefault());
 }
 
 // A picture of part of the page that can be dragged around while the real edit is prepared.
@@ -623,15 +641,24 @@ function layoutFrame() {
   fr.style.transform = `rotate(${g.angle}rad)`;
 }
 function startGesture(e, kind) {
-  if (!tf) return;
+  if (!tf || multiTouch()) return;
   const { p } = tf;
   const g0 = { ...tf.g }, start = ptOf(p, e);
   const cos = Math.cos(g0.angle), sin = Math.sin(g0.angle);
   const hs = { nw: [-1, -1], n: [0, -1], ne: [1, -1], e: [1, 0], se: [1, 1], s: [0, 1], sw: [-1, 1], w: [-1, 0] }[kind];
-  let changed = false;
+  let changed = false, aborted = false;
   const target = tf.el;
   target.setPointerCapture(e.pointerId);
+  const abort = () => {
+    aborted = true;
+    if (!tf) return;
+    tf.g = { ...g0 }; layoutFrame(); tf.el.classList.remove("live");
+    if (tf.ghost) { tf.ghost.remove(); tf.ghost = null; }
+    changed = false;
+  };
   const move = (ev) => {
+    if (aborted) return;
+    if (multiTouch()) return abort();
     const pt = ptOf(p, ev);
     const g = { ...g0 };
     if (kind === "move") {
@@ -661,7 +688,7 @@ function startGesture(e, kind) {
   };
   const up = () => {
     target.removeEventListener("pointermove", move); target.removeEventListener("pointerup", up); target.removeEventListener("pointercancel", up);
-    if (!changed) return;
+    if (aborted || !changed) return;
     const g = tf.g;
     const label = kind === "move" ? "Move image" : kind === "rot" ? "Rotate image" : "Resize image";
     transformSel(g, label, {});
@@ -764,6 +791,7 @@ async function startImage(f) {
 function bindOverlay(p) {
   let drag = null;
   p.ov.addEventListener("pointerdown", (e) => {
+    if (multiTouch()) { if (drag) { drag.r.remove(); drag = null; } return; }
     if (e.target !== p.ov && mode !== "addimage") return;
     if ((mode === "addimage" && pendingImage) || mode === "addtext") {
       e.preventDefault();
@@ -775,6 +803,7 @@ function bindOverlay(p) {
   });
   p.ov.addEventListener("pointermove", (e) => {
     if (!drag) return;
+    if (multiTouch()) { drag.r.remove(); drag = null; return; }
     const a = drag.start, b = ptOf(p, e);
     place(drag.r, p, [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])]);
   });
@@ -877,12 +906,15 @@ async function boxChange(p, b, ch, label) {
 }
 function bindBoxPointer(p, b, d) {
   d.addEventListener("pointerdown", (e) => {
-    if (mode !== "edit" || e.button > 0) return;
+    if (mode !== "edit" || e.button > 0 || multiTouch()) return;
     e.stopPropagation(); e.preventDefault();
     const start = ptOf(p, e);
-    let ghost = null, moved = false;
+    let ghost = null, moved = false, aborted = false;
     const Z = zoom;
+    const abort = () => { aborted = true; if (ghost) ghost.remove(); ghost = null; moved = false; if (tf && tf.box) tf.el.style.transform = ""; };
     const move = (ev) => {
+      if (aborted) return;
+      if (multiTouch()) return abort();
       const pt = ptOf(p, ev);
       const dx = pt[0] - start[0], dy = pt[1] - start[1];
       if (!moved && Math.hypot(dx, dy) * Z < 5) return;
@@ -892,6 +924,7 @@ function bindBoxPointer(p, b, d) {
     };
     const up = (ev) => {
       d.removeEventListener("pointermove", move); d.removeEventListener("pointerup", up); d.removeEventListener("pointercancel", up);
+      if (aborted) return;
       if (!moved) { if (ev.type === "pointerup") openBoxEditor(p, b); return; }
       const pt = ptOf(p, ev);
       boxChange(p, b, { x: b.meta.x + pt[0] - start[0], y: b.meta.y + pt[1] - start[1] }, "Move text box").finally(() => ghost.remove());
@@ -926,14 +959,17 @@ function showBoxFrame(p, b) {
     const x0 = b.bbox[0], x1 = b.bbox[2];
     let nx0 = x0, nx1 = x1;
     fr.setPointerCapture(e.pointerId);
+    let aborted = false;
     const move = (ev) => {
+      if (aborted) return;
+      if (multiTouch()) { aborted = true; nx0 = x0; nx1 = x1; place(fr, p, b.bbox); fr.classList.remove("live"); return; }
       const dx = ptOf(p, ev)[0] - start[0];
       if (h === "e") nx1 = Math.max(x0 + b.meta.size, x1 + dx); else nx0 = Math.min(x1 - b.meta.size, x0 + dx);
       fr.style.left = (nx0 - p.x0) * Z + "px"; fr.style.width = (nx1 - nx0) * Z + "px"; fr.classList.add("live");
     };
     const up = () => {
       fr.removeEventListener("pointermove", move); fr.removeEventListener("pointerup", up); fr.removeEventListener("pointercancel", up);
-      if (Math.abs(nx0 - x0) < 0.5 && Math.abs(nx1 - x1) < 0.5) return;
+      if (aborted || (Math.abs(nx0 - x0) < 0.5 && Math.abs(nx1 - x1) < 0.5)) return;
       boxChange(p, b, { x: nx0, w: nx1 - nx0 }, "Resize text box");
     };
     fr.addEventListener("pointermove", move); fr.addEventListener("pointerup", up); fr.addEventListener("pointercancel", up);
@@ -972,6 +1008,44 @@ function ptOf(p, e) {
   const r = p.ov.getBoundingClientRect();
   return [(e.clientX - r.left) / zoom + p.x0, (e.clientY - r.top) / zoom + p.y0];
 }
+
+// ---------- touch: two fingers always zoom, never drag ----------
+const touchPts = new Set();
+document.addEventListener("pointerdown", (e) => { if (e.pointerType === "touch") touchPts.add(e.pointerId); }, true);
+for (const t of ["pointerup", "pointercancel"]) document.addEventListener(t, (e) => touchPts.delete(e.pointerId), true);
+function multiTouch() { return touchPts.size > 1; }
+(function pinchZoom() {
+  const sc = $("#scroller"), pagesEl = $("#pages");
+  let pz = null;
+  const dist = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  const mid = (t) => [(t[0].clientX + t[1].clientX) / 2, (t[0].clientY + t[1].clientY) / 2];
+  sc.addEventListener("touchstart", (e) => {
+    if (e.touches.length !== 2 || !pages.length) return;
+    e.preventDefault();
+    closeEditor(true);
+    const r = sc.getBoundingClientRect(), m = mid(e.touches);
+    pz = { d0: dist(e.touches) || 1, z0: zoom, s: 1, mx: m[0] - r.left, my: m[1] - r.top };
+    pz.cx = pz.mx + sc.scrollLeft; pz.cy = pz.my + sc.scrollTop;
+    pagesEl.style.transformOrigin = `${pz.cx}px ${pz.cy}px`;
+  }, { passive: false });
+  sc.addEventListener("touchmove", (e) => {
+    if (!pz || e.touches.length !== 2) return;
+    e.preventDefault();
+    const z = Math.max(0.5, Math.min(3, pz.z0 * dist(e.touches) / pz.d0));
+    pz.s = z / pz.z0;
+    pagesEl.style.transform = `scale(${pz.s})`;
+  }, { passive: false });
+  const end = (e) => {
+    if (!pz || e.touches.length >= 2) return;
+    const { z0, s, cx, cy, mx, my } = pz; pz = null;
+    pagesEl.style.transform = ""; pagesEl.style.transformOrigin = "";
+    if (Math.abs(s - 1) < 0.02) return;
+    setZoom(z0 * s);
+    const k = zoom / z0;
+    sc.scrollLeft = cx * k - mx; sc.scrollTop = cy * k - my;
+  };
+  sc.addEventListener("touchend", end); sc.addEventListener("touchcancel", end);
+})();
 
 // ---------- zoom ----------
 function setZoom(z) {
