@@ -68,7 +68,7 @@ export function mountAccount(root, { next } = {}) {
 
 // ---------- sign-in / sign-up / reset form ----------
 // Renders into el. onDone(user) runs after a successful sign-in.
-export function authForm(el, { onDone, startWith = "signin" } = {}) {
+export function authForm(el, { onDone, startWith = "signin", signinOnly = false } = {}) {
   let tab = startWith;
   const draw = (msg = "", kind = "") => {
     const t = {
@@ -77,10 +77,10 @@ export function authForm(el, { onDone, startWith = "signin" } = {}) {
       reset: { h: "Reset your password", btn: "Send reset link" },
     }[tab];
     el.innerHTML = `
-      <div class="af-tabs" role="tablist">
+      ${signinOnly ? "" : `<div class="af-tabs" role="tablist">
         <button role="tab" aria-selected="${tab === "signin"}" data-tab="signin">Sign in</button>
         <button role="tab" aria-selected="${tab === "signup"}" data-tab="signup">Create account</button>
-      </div>
+      </div>`}
       <form class="af" novalidate>
         ${tab === "reset" ? `<h2 class="af-h">${t.h}</h2>` : ""}
         ${tab === "signup" ? `<label>Name <input name="name" autocomplete="name" maxlength="60" placeholder="What should we call you?"></label>` : ""}
@@ -92,7 +92,7 @@ export function authForm(el, { onDone, startWith = "signin" } = {}) {
         ${tab === "signin" ? `<button type="button" class="af-link" data-tab="reset">Forgot your password?</button>` : ""}
         ${tab === "reset" ? `<button type="button" class="af-link" data-tab="signin">Back to sign in</button>` : ""}
       </form>`;
-    el.querySelectorAll("[data-tab]").forEach((b) => (b.onclick = () => { tab = b.dataset.tab; draw(); }));
+    el.querySelectorAll("[data-tab]").forEach((b) => (b.onclick = () => { tab = b.dataset.tab; if (signinOnly && tab === "signup") tab = "signin"; draw(); }));
     const f = el.querySelector("form");
     f.onsubmit = async (e) => {
       e.preventDefault();

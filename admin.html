@@ -46,7 +46,7 @@ const fail = (el, e) => { el.innerHTML = `<p class="af-msg err">${esc(niceError(
 
 async function render() {
   if (!sb) { view.innerHTML = "<h1>Admin</h1><p>Supabase isn't available here.</p>"; return; }
-  if (!me) { view.innerHTML = `<h1>Admin</h1><p class="lede">Sign in with your admin account.</p><div class="card-auth"></div>`; authForm(view.querySelector(".card-auth")); return; }
+  if (!me) { view.innerHTML = `<h1>Admin sign in</h1><p class="lede">Only admin accounts can open this page.</p><div class="card-auth"></div>`; authForm(view.querySelector(".card-auth"), { signinOnly: true }); return; }
   const { data: prof, error } = await sb.from("profiles").select("role").eq("id", me.id).maybeSingle();
   if (error || prof?.role !== "admin") {
     view.innerHTML = `<h1>No access</h1><p class="lede">This page is only for admins. You're signed in as ${esc(me.email)}.</p><p class="muted">${error ? esc(niceError(error)) : ""}</p>`;
