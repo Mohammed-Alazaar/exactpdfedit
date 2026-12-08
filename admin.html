@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Admin · ExactPDFEdit</title>
-<meta name="claude:search" content="The ExactPDFEdit admin dashboard: site statistics, a list of registered users, and a blog editor to write, preview and publish posts in English, Arabic and Turkish.">
+<meta name="claude:search" content="The ExactPDFEdit admin dashboard: site statistics, a list of registered users, and a rich text blog editor (TinyMCE) to write, preview and publish posts in English, Arabic and Turkish.">
 <meta name="description" content="ExactPDFEdit admin">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -15,6 +15,7 @@
 <meta name="robots" content="noindex">
 <script src="/vendor/supabase-2.119.2.js"></script>
 <script src="/vendor/marked-18.2.1.js"></script>
+<script src="https://cdn.tiny.cloud/1/mtjy6djndp0eitzxztgrpeyb5j51l2d31765itt3gj45jl8c/tinymce/8/tinymce.min.js" referrerpolicy="origin" crossorigin="anonymous"></script>
 </head>
 <body>
 <header class="top">
@@ -52,6 +53,7 @@ async function render() {
     view.innerHTML = `<h1>No access</h1><p class="lede">This page is only for admins. You're signed in as ${esc(me.email)}.</p><p class="muted">${error ? esc(niceError(error)) : ""}</p>`;
     return;
   }
+  if (window.tinymce) { try { window.tinymce.remove(); } catch {} }
   view.innerHTML = `<h1>Admin</h1>
     <div class="atabs" role="tablist">${["overview", "posts", "users"].map((t) => `<button role="tab" data-t="${t}" aria-selected="${tab === t}">${{ overview: "Overview", posts: "Blog posts", users: "Users" }[t]}</button>`).join("")}</div>
     <div id="pane"></div>`;
@@ -117,6 +119,52 @@ async function uploadImage(file) {
   return sb.storage.from("blog").getPublicUrl(path).data.publicUrl;
 }
 
+const isHtml = (s) => /^\s*</.test(s || "");
+let activeEditor = null;
+async function startEditor(ta, dir, say) {
+  if (activeEditor) { try { activeEditor.remove(); } catch {} activeEditor = null; }
+  if (!window.tinymce) { say("The rich text editor could not load. You can still edit the HTML in the box below.", "err"); ta.style.minHeight = "420px"; return null; }
+  const dark = document.documentElement.dataset.theme !== "light";
+  const [ed] = await window.tinymce.init({
+    target: ta,
+    directionality: dir,
+    skin: dark ? "oxide-dark" : "oxide",
+    content_css: dark ? "dark" : "default",
+    content_style: "body{font-family:'IBM Plex Sans',system-ui,sans-serif;font-size:16px;line-height:1.7;max-width:760px;margin:16px auto;padding:0 16px}img{max-width:100%;height:auto}",
+    height: 640,
+    menubar: "edit view insert format table tools",
+    plugins: "anchor autolink autosave charmap code codesample directionality fullscreen help image link lists media preview quickbars searchreplace table visualblocks wordcount",
+    toolbar: "undo redo | blocks | bold italic underline strikethrough | link image media table | align bullist numlist outdent indent | blockquote codesample | ltr rtl | removeformat | code preview fullscreen",
+    block_formats: "Paragraph=p; Heading 2=h2; Heading 3=h3; Heading 4=h4; Preformatted=pre",
+    quickbars_insert_toolbar: false,
+    quickbars_selection_toolbar: "bold italic | quicklink h2 h3 blockquote",
+    autosave_prefix: "epe-post-{path}{query}-",
+    autosave_restore_when_empty: false,
+    convert_urls: false,
+    link_default_target: "_self",
+    link_assume_external_targets: "https",
+    image_caption: true,
+    image_advtab: false,
+    image_title: true,
+    automatic_uploads: true,
+    paste_data_images: true,
+    file_picker_types: "image",
+    images_file_types: "jpg,jpeg,png,gif,webp,avif,svg",
+    images_upload_handler: async (blobInfo) => {
+      const name = blobInfo.filename() || "image.png";
+      const file = new File([blobInfo.blob()], name, { type: blobInfo.blob().type || "image/png" });
+      try { return await uploadImage(file); } catch (err) { throw { message: niceError(err), remove: true }; }
+    },
+    media_alt_source: false,
+    media_poster: false,
+    promotion: false,
+    branding: false,
+    setup: (e) => { e.on("init", () => { e.getBody().dir = dir; }); },
+  });
+  activeEditor = ed || null;
+  return activeEditor;
+}
+
 async function editPost(pane, id) {
   let p = { lang: "en", slug: "", title: "", description: "", cover_url: "", body_md: "", status: "draft", published_at: null };
   if (id) {
@@ -131,14 +179,8 @@ async function editPost(pane, id) {
       <label>Title <input name="title" maxlength="200" required value="${esc(p.title)}"></label>
       <label>Slug (the address) <input name="slug" maxlength="120" pattern="[a-z0-9]+(-[a-z0-9]+)*" value="${esc(p.slug)}" dir="ltr"><span class="count">Lowercase English letters, numbers and dashes. Use the same slug for the Arabic and Turkish translation.</span></label>
       <label>Description (shown in Google, ~155 characters) <textarea name="description" maxlength="300" style="min-height:80px;font-family:inherit">${esc(p.description)}</textarea><span class="count" id="dc"></span></label>
-      <div class="mdbar" role="toolbar" aria-label="Formatting">
-        <button type="button" data-md="## ">Heading</button><button type="button" data-md="**" data-wrap>Bold</button><button type="button" data-md="*" data-wrap>Italic</button>
-        <button type="button" data-md="- ">List</button><button type="button" data-link>Link</button>
-        <label class="btn sm" style="min-height:34px;font-size:13px;font-weight:400;display:inline-flex;border:1px solid var(--line);border-radius:8px;cursor:pointer;padding:0 10px">Image<input type="file" accept="image/*" hidden data-img></label>
-        <span style="flex:1"></span><button type="button" data-prev aria-pressed="false">Preview</button>
-      </div>
-      <textarea name="body_md" placeholder="Write in Markdown. ## for headings, **bold**, - lists, [text](https://link)">${esc(p.body_md)}</textarea>
-      <div class="preview md" hidden></div>
+      <label for="body-ed">Post</label>
+      <textarea id="body-ed" name="body_md"></textarea>
     </div>
     <div class="side">
       <label>Language <select name="lang">${Object.entries(LANGS).map(([k, v]) => `<option value="${k}"${p.lang === k ? " selected" : ""}>${v}</option>`).join("")}</select></label>
@@ -152,29 +194,23 @@ async function editPost(pane, id) {
       ${p.status === "published" ? `<a class="btn sm" target="_blank" rel="noopener" href="/${p.lang === "en" ? "" : p.lang + "/"}blog/${esc(p.slug)}">View on site</a>` : ""}
     </div>
   </form>`;
-  const f = pane.querySelector("form"), msg = pane.querySelector(".af-msg"), ta = f.body_md, prev = pane.querySelector(".preview");
+  const f = pane.querySelector("form"), msg = pane.querySelector(".af-msg"), ta = f.body_md;
   const say = (m, k = "err") => { msg.className = "af-msg " + k; msg.textContent = m; };
   const dc = () => { pane.querySelector("#dc").textContent = f.description.value.length + " characters"; };
   f.description.oninput = dc; dc();
   f.title.oninput = () => { if (!slugTouched && f.lang.value !== "ar") f.slug.value = slugify(f.title.value); };
   f.slug.oninput = () => { slugTouched = true; };
-  f.dir = f.lang.value === "ar" ? "rtl" : "ltr";
-  f.lang.onchange = () => { ta.dir = f.title.dir = f.description.dir = f.lang.value === "ar" ? "rtl" : "ltr"; };
+  // Rich text editor (TinyMCE 8, free plugins only). Older posts written in Markdown are converted to HTML on open.
+  const startHtml = isHtml(p.body_md) ? p.body_md : (window.marked && p.body_md ? window.marked.parse(p.body_md) : "");
+  ta.value = startHtml;
+  const ed = await startEditor(ta, f.lang.value === "ar" ? "rtl" : "ltr", say);
+  f.lang.onchange = () => {
+    const d = f.lang.value === "ar" ? "rtl" : "ltr";
+    ta.dir = f.title.dir = f.description.dir = d;
+    if (ed) { ed.getBody().dir = d; ed.getBody().style.textAlign = ""; }
+  };
   f.lang.onchange();
-  const insert = (before, after = "") => {
-    const a = ta.selectionStart, b = ta.selectionEnd, sel = ta.value.slice(a, b);
-    ta.setRangeText(before + sel + after, a, b, "end"); ta.focus();
-  };
-  pane.querySelectorAll("[data-md]").forEach((b) => (b.onclick = () => (b.hasAttribute("data-wrap") ? insert(b.dataset.md, b.dataset.md) : insert(b.dataset.md))));
-  pane.querySelector("[data-link]").onclick = () => insert("[", "](https://)");
-  pane.querySelector("[data-img]").onchange = async (e) => {
-    const file = e.target.files[0]; if (!file) return; say("Uploading image…", "");
-    try { const url = await uploadImage(file); insert(`![${file.name.replace(/\.[^.]+$/, "")}](${url})\n`); say("Image added.", "ok"); } catch (err) { say(niceError(err)); }
-  };
-  pane.querySelector("[data-prev]").onclick = (e) => {
-    const on = prev.hidden; prev.hidden = !on; ta.hidden = on; e.target.setAttribute("aria-pressed", String(on));
-    if (on) { prev.dir = ta.dir; prev.innerHTML = window.marked ? window.marked.parse(ta.value) : esc(ta.value); }
-  };
+  const bodyHtml = () => (ed ? ed.getContent() : ta.value);
   pane.querySelector("[data-cover]").onchange = async (e) => {
     const file = e.target.files[0]; if (!file) return; say("Uploading cover…", "");
     try { p.cover_url = await uploadImage(file); const cp = pane.querySelector("#cp"); cp.style.backgroundImage = `url('${p.cover_url}')`; cp.textContent = ""; say("Cover uploaded. Press Save.", "ok"); } catch (err) { say(niceError(err)); }
@@ -189,7 +225,7 @@ async function editPost(pane, id) {
   });
   f.onsubmit = async (e) => {
     e.preventDefault();
-    const row = { lang: f.lang.value, slug: f.slug.value.trim(), title: f.title.value.trim(), description: f.description.value.trim(), body_md: ta.value, status: f.status.value, cover_url: p.cover_url || null, updated_at: new Date().toISOString() };
+    const row = { lang: f.lang.value, slug: f.slug.value.trim(), title: f.title.value.trim(), description: f.description.value.trim(), body_md: bodyHtml(), status: f.status.value, cover_url: p.cover_url || null, updated_at: new Date().toISOString() };
     if (!row.title) return say("Add a title.");
     if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(row.slug)) return say("The slug can only use lowercase English letters, numbers and single dashes.");
     if (row.status === "published" && !p.published_at) row.published_at = new Date().toISOString();

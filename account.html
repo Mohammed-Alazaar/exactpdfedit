@@ -51,13 +51,16 @@ import { sb, onUser, mountAccount, authForm, niceError, esc } from "./assets/aut
 mountAccount(document.querySelector("[data-account]"));
 const view = document.getElementById("view");
 const next = new URLSearchParams(location.search).get("next");
-const safeNext = next && /^[a-z0-9_.-]+(\.html)?(\?[^#]*)?$/i.test(next) ? next : null;
+const okPath = (n) => !!n && (/^[a-z0-9_.-]+(\.html)?(\?[^#]*)?$/i.test(n) || /^\/(?![\/\\])[a-z0-9_./-]*(\?[^#]*)?$/i.test(n));
+const safeNext = okPath(next) ? next : null;
+// After a fresh sign-in, go back where the person came from, or to the home page.
+const home = safeNext || "/";
 let recovery = /type=recovery/.test(location.hash);
 function signedOut() {
   view.innerHTML = `<h1>Your ExactPDFEdit account</h1>
     <p class="lede">An account is free and optional. It lets you save your signature and keep PDFs to open again later.</p>
     <div class="card-auth"></div>`;
-  authForm(view.querySelector(".card-auth"), { onDone: () => { if (safeNext) location.href = safeNext; } });
+  authForm(view.querySelector(".card-auth"), { onDone: () => { location.href = home; }, confirmNext: home });
 }
 function setNewPassword() {
   view.innerHTML = `<h1>Choose a new password</h1>

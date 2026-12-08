@@ -167,10 +167,14 @@ Never put the secret / service_role key in this repository.
 | Blog pages (server-rendered for Google) | `api/blog.js` + `site-src/blog.mjs`, routes in `vercel.json` |
 | Sitemap with hreflang and blog posts | `api/sitemap.js` (served at /sitemap.xml) |
 | Admin dashboard (stats, users, blog editor) | `admin.html` at /admin |
+| Rich text blog editor | TinyMCE 8 from Tiny Cloud (free plan, open-source plugins only). Add every site domain under tiny.cloud → My account → Approved domains |
+| Starter blog posts | `content/posts/<slug>.<lang>.md` → `npm run seed-posts` → `supabase/seed-posts.sql` (run once in the SQL editor) |
 | Pass a chosen PDF from a landing page to the editor | `assets/handoff.js` (IndexedDB, never uploaded) |
 
 English lives at `/`, Arabic at `/ar/` (right-to-left), Turkish at `/tr/`. The editor UI is English for now.
 To add a tool page: add it to `TOOLS` in layout.mjs and its text to usecases.mjs, then `npm run gen`.
+Post bodies are stored as HTML in `posts.body_md` (older Markdown posts still render) and are sanitized with sanitize-html before they are shown.
+
 Blog translations share one slug: `/blog/x`, `/ar/blog/x`, `/tr/blog/x` are linked with hreflang automatically.
 Make someone admin in Supabase SQL Editor:
 `update public.profiles set role = 'admin' where id = (select id from auth.users where email = 'them@example.com');`

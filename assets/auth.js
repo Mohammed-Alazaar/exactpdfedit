@@ -68,7 +68,8 @@ export function mountAccount(root, { next } = {}) {
 
 // ---------- sign-in / sign-up / reset form ----------
 // Renders into el. onDone(user) runs after a successful sign-in.
-export function authForm(el, { onDone, startWith = "signin", signinOnly = false } = {}) {
+export function authForm(el, { onDone, startWith = "signin", signinOnly = false, confirmNext = "/" } = {}) {
+  const confirmUrl = () => { const u = new URL("/account", location.origin); u.searchParams.set("next", confirmNext); return u.href; };
   let tab = startWith;
   const draw = (msg = "", kind = "") => {
     const t = {
@@ -110,7 +111,7 @@ export function authForm(el, { onDone, startWith = "signin", signinOnly = false 
         } else if (tab === "signup") {
           const { data, error } = await sb.auth.signUp({
             email, password: pw,
-            options: { data: { display_name: f.name.value.trim() || undefined }, emailRedirectTo: new URL("/account", location.origin).href },
+            options: { data: { display_name: f.name.value.trim() || undefined }, emailRedirectTo: confirmUrl() },
           });
           if (error) throw error;
           if (data.session) { onDone && onDone(data.user); say("Account created. You're signed in.", "ok"); }

@@ -13,7 +13,8 @@
     } catch (e) {}
     var a = document.createElement("a");
     a.className = "acct-in";
-    a.href = signed ? "/files" : "/account";
+    var m = location.pathname.match(/^\/(ar|tr)(\/|$)/);
+    a.href = signed ? "/files" : "/account?next=" + encodeURIComponent(m ? "/" + m[1] + "/" : "/");
     a.textContent = signed ? (el.getAttribute("data-l-files") || "My files") : (el.getAttribute("data-l-signin") || "Sign in");
     el.textContent = ""; el.appendChild(a);
   }

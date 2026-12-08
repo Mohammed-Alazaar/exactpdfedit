@@ -1,5 +1,6 @@
 // Blog pages rendered on the server (api/blog.js) so search engines get full HTML.
 import { marked } from "marked";
+import sanitizeHtml from "sanitize-html";
 import { LANGS, UI, SITE, prefix, esc, head, header, footer, tail, dropZone } from "./layout.mjs";
 import { SUPABASE_URL, SUPABASE_KEY } from "../assets/config.js";
 
@@ -11,7 +12,43 @@ export async function rest(pathAndQuery) {
 
 const LOCALE = { en: "en-US", ar: "ar", tr: "tr-TR" };
 const fmtDate = (d, lang) => new Date(d).toLocaleDateString(LOCALE[lang], { year: "numeric", month: "long", day: "numeric" });
-const minutes = (md) => Math.max(1, Math.round(String(md).split(/\s+/).filter(Boolean).length / 200));
+const plain = (s) => String(s || "").replace(/<[^>]*>/g, " ");
+const minutes = (md) => Math.max(1, Math.round(plain(md).split(/\s+/).filter(Boolean).length / 200));
+
+// Posts are stored as HTML (TinyMCE) or, for older posts, Markdown. Either way the output is sanitized.
+const ALIGN = [/^(left|right|center|justify|start|end)$/];
+const SAFE = {
+  allowedTags: ["h2", "h3", "h4", "h5", "h6", "p", "br", "hr", "blockquote", "pre", "code", "span", "div", "strong", "b", "em", "i", "u", "s", "del", "ins", "sub", "sup", "mark", "small",
+    "ul", "ol", "li", "dl", "dt", "dd", "a", "img", "figure", "figcaption", "table", "thead", "tbody", "tfoot", "tr", "th", "td", "caption", "colgroup", "col", "details", "summary", "iframe"],
+  allowedAttributes: {
+    "*": ["dir", "lang", "id", "style", "title"],
+    a: ["href", "name", "target", "rel"],
+    img: ["src", "alt", "width", "height", "loading"],
+    code: ["class"], pre: ["class"],
+    td: ["colspan", "rowspan", "scope"], th: ["colspan", "rowspan", "scope"], col: ["span"],
+    iframe: ["src", "width", "height", "allow", "allowfullscreen", "title", "frameborder"],
+    ol: ["start", "type"],
+  },
+  allowedClasses: { code: [/^language-[\w-]+$/], pre: [/^language-[\w-]+$/] },
+  allowedStyles: { "*": { "text-align": ALIGN, "direction": [/^(rtl|ltr)$/], "float": [/^(left|right|none)$/],
+    "width": [/^\d+(\.\d+)?(px|%)$/], "height": [/^\d+(\.\d+)?(px|%)$/], "max-width": [/^\d+(\.\d+)?(px|%)$/],
+    "margin-left": [/^(auto|\d+px)$/], "margin-right": [/^(auto|\d+px)$/], "padding-left": [/^\d+px$/], "padding-right": [/^\d+px$/],
+    "color": [/^#[0-9a-f]{3,8}$/i, /^rgb\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*\)$/], "background-color": [/^#[0-9a-f]{3,8}$/i, /^rgb\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*\)$/] } },
+  allowedSchemes: ["http", "https", "mailto", "tel"],
+  allowedSchemesByTag: { img: ["https", "http"] },
+  exclusiveFilter: (frame) => frame.tag === "iframe" && !frame.attribs.src,
+  allowedIframeHostnames: ["www.youtube.com", "www.youtube-nocookie.com", "player.vimeo.com"],
+  transformTags: {
+    h1: "h2",
+    a: (tag, attribs) => {
+      const ext = /^https?:\/\//i.test(attribs.href || "") && !/^https?:\/\/(www\.)?exactpdfedit\.com/i.test(attribs.href);
+      if (ext || attribs.target === "_blank") attribs.rel = "noopener" + (ext ? " nofollow" : "");
+      return { tagName: "a", attribs };
+    },
+    img: (tag, attribs) => ({ tagName: "img", attribs: { ...attribs, loading: "lazy" } }),
+  },
+};
+export const bodyHtml = (body) => sanitizeHtml(/^\s*</.test(body || "") ? body : marked.parse(body || "", { gfm: true, breaks: false }), SAFE);
 const BLOG_ICON = '<svg class="i" viewBox="0 0 24 24"><path d="M14 3H6v18h12V7zM14 3v4h4M9 12h6M9 16h4"/></svg>';
 const safeUrl = (u) => (/^https:\/\//i.test(u || "") ? u : "");
 
@@ -37,7 +74,7 @@ export function renderList(lang, posts, altLangs) {
 export function renderPost(lang, p, altLangs) {
   const u = UI[lang], P = prefix(lang), path = `${P}/blog/${p.slug}`;
   const alt = Object.fromEntries(altLangs.map((l) => [l, `${prefix(l)}/blog/${p.slug}`]));
-  const html = marked.parse(p.body_md || "", { gfm: true, breaks: false });
+  const html = bodyHtml(p.body_md);
   const cover = safeUrl(p.cover_url);
   const body = `
 <main class="article">

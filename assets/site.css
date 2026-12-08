@@ -249,6 +249,9 @@ footer .langsw{margin-top:14px;margin-inline-start:-8px}
 .md blockquote{margin:20px 0;padding:4px 18px;border-inline-start:3px solid var(--red);color:var(--mute)}
 .md a{color:var(--red)}
 .md table{border-collapse:collapse;width:100%;font-size:16px}.md th,.md td{border-bottom:1px solid var(--line);padding:8px;text-align:start}
+.md img{height:auto}.md figure{margin:24px 0}.md figure.image{display:table}.md figure.align-center{margin-inline:auto}.md figcaption{font-size:14px;color:var(--mute);text-align:center;padding-top:6px}
+.md iframe{max-width:100%;border:0;border-radius:10px;aspect-ratio:16/9;height:auto;width:100%}
+.md .table-wrap,.md table{display:block;overflow-x:auto}
 .post-cta{margin-top:48px;background:var(--bar);border:1px solid var(--line);border-radius:16px;padding:24px;display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 .post-cta p{margin:0;font-weight:600}
 
@@ -299,6 +302,7 @@ footer .cols.cols5{grid-template-columns:1.5fr repeat(4,minmax(0,1fr))}
 .pf .main,.pf .side{display:grid;gap:14px}
 .pf label{display:grid;gap:6px;font-size:14px;font-weight:500}
 .pf textarea{min-height:420px;font:15px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;resize:vertical}
+.pf .tox-tinymce{border-radius:10px;border-color:var(--line)}
 .pf .count{font-size:12px;color:var(--mute);font-weight:400}
 .pf .side{background:var(--bar);border:1px solid var(--line);border-radius:14px;padding:16px;position:sticky;top:80px}
 .mdbar{display:flex;gap:4px;flex-wrap:wrap}

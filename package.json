@@ -3,9 +3,11 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "gen": "node site-src/gen.mjs"
+    "gen": "node site-src/gen.mjs",
+    "seed-posts": "node site-src/seed-posts.mjs"
   },
   "dependencies": {
-    "marked": "18.2.1"
+    "marked": "18.2.1",
+    "sanitize-html": "^2.18.2"
   }
 }
