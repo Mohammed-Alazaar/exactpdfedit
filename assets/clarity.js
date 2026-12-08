@@ -52,7 +52,7 @@
     d.querySelector("p").textContent = t[0] + " ";
     var a = document.createElement("a"); a.href = "/privacy"; a.textContent = t[3]; d.querySelector("p").appendChild(a);
     d.querySelector(".y").textContent = t[1]; d.querySelector(".n").textContent = t[2];
-    function choose(v) { try { localStorage.setItem(KEY, v); } catch (e) {} apply(v, true); d.remove(); }
+    function choose(v) { try { localStorage.setItem(KEY, v); } catch (e) {} apply(v, true); d.remove(); try { document.dispatchEvent(new CustomEvent("epe-consent", { detail: v })); } catch (e) {} }
     d.querySelector(".y").onclick = function () { choose("granted"); };
     d.querySelector(".n").onclick = function () { choose("denied"); };
     document.body.appendChild(d);

@@ -3,73 +3,73 @@ export default [
  {
   "path": "/add-image-to-pdf",
   "lang": "en",
-  "hash": "8ae4f1f305ae",
+  "hash": "05ffc6bcc14d",
   "lastmod": "2026-12-08"
  },
  {
   "path": "/add-stamp-to-pdf",
   "lang": "en",
-  "hash": "807a623c7d5d",
+  "hash": "d64c3d60df75",
   "lastmod": "2026-12-08"
  },
  {
   "path": "/add-text-to-pdf",
   "lang": "en",
-  "hash": "7c395bb61b97",
+  "hash": "90a89a5f12b8",
   "lastmod": "2026-12-08"
  },
  {
   "path": "/add-watermark-to-pdf",
   "lang": "en",
-  "hash": "253a2e980547",
+  "hash": "a71bc4e97a03",
   "lastmod": "2026-12-08"
  },
  {
   "path": "/change-font-in-pdf",
   "lang": "en",
-  "hash": "294dd506d1cc",
+  "hash": "781db5bc489e",
   "lastmod": "2026-12-08"
  },
  {
   "path": "/delete-pages-from-pdf",
   "lang": "en",
-  "hash": "ad49a5d222b7",
+  "hash": "faf22c10145b",
   "lastmod": "2026-12-08"
  },
  {
   "path": "/delete-text-from-pdf",
   "lang": "en",
-  "hash": "d87a52bb6b9c",
+  "hash": "85d58b34a468",
   "lastmod": "2026-12-08"
  },
  {
   "path": "/edit-arabic-pdf",
   "lang": "en",
-  "hash": "47b46f1b2247",
+  "hash": "628c49a1e0b9",
   "lastmod": "2026-12-08"
  },
  {
   "path": "/edit-images-in-pdf",
   "lang": "en",
-  "hash": "72b8778167f2",
+  "hash": "d91f0734cbd9",
   "lastmod": "2026-12-08"
  },
  {
   "path": "/edit-pdf-without-adobe",
   "lang": "en",
-  "hash": "fca9b8a5cc94",
+  "hash": "a1cee25c97a4",
   "lastmod": "2026-12-08"
  },
  {
   "path": "/edit-text-in-pdf",
   "lang": "en",
-  "hash": "fea3d7050ed3",
+  "hash": "c58617dda8c5",
   "lastmod": "2026-12-08"
  },
  {
   "path": "/edit-turkish-pdf",
   "lang": "en",
-  "hash": "84db16db8dea",
+  "hash": "0a49ae84dd72",
   "lastmod": "2026-12-08"
  },
  {
@@ -81,13 +81,13 @@ export default [
  {
   "path": "/fill-pdf-form",
   "lang": "en",
-  "hash": "d3b233f2f5d8",
+  "hash": "d526db5b5424",
   "lastmod": "2026-12-08"
  },
  {
   "path": "/",
   "lang": "en",
-  "hash": "ccc586ef48c6",
+  "hash": "465a71603f32",
   "lastmod": "2026-12-08"
  },
  {
@@ -105,7 +105,7 @@ export default [
  {
   "path": "/sign-pdf",
   "lang": "en",
-  "hash": "c043b3e108bb",
+  "hash": "c4fd2fd355e5",
   "lastmod": "2026-12-08"
  },
  {
@@ -117,181 +117,181 @@ export default [
  {
   "path": "/ar/add-image-to-pdf",
   "lang": "ar",
-  "hash": "5ecd5e3156b3",
+  "hash": "2b820640fc64",
   "lastmod": "2026-12-08"
  },
  {
   "path": "/ar/add-stamp-to-pdf",
   "lang": "ar",
-  "hash": "72b7da33bc27",
+  "hash": "ea60a62ae0ef",
   "lastmod": "2026-12-08"
  },
  {
   "path": "/ar/add-text-to-pdf",
   "lang": "ar",
-  "hash": "2369a93efac2",
+  "hash": "7bf980928d92",
   "lastmod": "2026-12-08"
  },
  {
   "path": "/ar/add-watermark-to-pdf",
   "lang": "ar",
-  "hash": "eb896caa9561",
+  "hash": "d773792add40",
   "lastmod": "2026-12-08"
  },
  {
   "path": "/ar/change-font-in-pdf",
   "lang": "ar",
-  "hash": "5c1d9fb26750",
+  "hash": "3d71b03271d6",
   "lastmod": "2026-12-08"
  },
  {
   "path": "/ar/delete-pages-from-pdf",
   "lang": "ar",
-  "hash": "e2284367d5ca",
+  "hash": "da5054d7ff3a",
   "lastmod": "2026-12-08"
  },
  {
   "path": "/ar/delete-text-from-pdf",
   "lang": "ar",
-  "hash": "76675998b8a5",
+  "hash": "26bcb329117f",
   "lastmod": "2026-12-08"
  },
  {
   "path": "/ar/edit-arabic-pdf",
   "lang": "ar",
-  "hash": "b4ce4ee8db00",
+  "hash": "2546baf05536",
   "lastmod": "2026-12-08"
  },
  {
   "path": "/ar/edit-images-in-pdf",
   "lang": "ar",
-  "hash": "23e7ebab7978",
+  "hash": "308c33e37a0a",
   "lastmod": "2026-12-08"
  },
  {
   "path": "/ar/edit-pdf-without-adobe",
   "lang": "ar",
-  "hash": "11c4a9457a02",
+  "hash": "e0eb158e1d08",
   "lastmod": "2026-12-08"
  },
  {
   "path": "/ar/edit-text-in-pdf",
   "lang": "ar",
-  "hash": "55af3ea25595",
+  "hash": "333c7a8f91e2",
   "lastmod": "2026-12-08"
  },
  {
   "path": "/ar/edit-turkish-pdf",
   "lang": "ar",
-  "hash": "6aab1930c8e1",
+  "hash": "892f410e06c5",
   "lastmod": "2026-12-08"
  },
  {
   "path": "/ar/fill-pdf-form",
   "lang": "ar",
-  "hash": "9aa67c332f39",
+  "hash": "c9d05ddc0335",
   "lastmod": "2026-12-08"
  },
  {
   "path": "/ar/",
   "lang": "ar",
-  "hash": "6a7fc073843b",
+  "hash": "98cf09ce944d",
   "lastmod": "2026-12-08"
  },
  {
   "path": "/ar/sign-pdf",
   "lang": "ar",
-  "hash": "9150d95c0d26",
+  "hash": "205de3207f1b",
   "lastmod": "2026-12-08"
  },
  {
   "path": "/tr/add-image-to-pdf",
   "lang": "tr",
-  "hash": "f786ce36ff20",
+  "hash": "ccec9f26b16d",
   "lastmod": "2026-12-08"
  },
  {
   "path": "/tr/add-stamp-to-pdf",
   "lang": "tr",
-  "hash": "e78af0e0f227",
+  "hash": "fce34331d287",
   "lastmod": "2026-12-08"
  },
  {
   "path": "/tr/add-text-to-pdf",
   "lang": "tr",
-  "hash": "c668cd31d97d",
+  "hash": "3465348cb453",
   "lastmod": "2026-12-08"
  },
  {
   "path": "/tr/add-watermark-to-pdf",
   "lang": "tr",
-  "hash": "72c49436ea4e",
+  "hash": "aec85174c026",
   "lastmod": "2026-12-08"
  },
  {
   "path": "/tr/change-font-in-pdf",
   "lang": "tr",
-  "hash": "0588203e69e7",
+  "hash": "5ef83eb57001",
   "lastmod": "2026-12-08"
  },
  {
   "path": "/tr/delete-pages-from-pdf",
   "lang": "tr",
-  "hash": "4377f67fc8e4",
+  "hash": "71d317cdc51b",
   "lastmod": "2026-12-08"
  },
  {
   "path": "/tr/delete-text-from-pdf",
   "lang": "tr",
-  "hash": "e87ecf078fdc",
+  "hash": "cefbc25ba536",
   "lastmod": "2026-12-08"
  },
  {
   "path": "/tr/edit-arabic-pdf",
   "lang": "tr",
-  "hash": "3eb4085566fd",
+  "hash": "dc215c231a54",
   "lastmod": "2026-12-08"
  },
  {
   "path": "/tr/edit-images-in-pdf",
   "lang": "tr",
-  "hash": "1e629a3a021e",
+  "hash": "9389ca107332",
   "lastmod": "2026-12-08"
  },
  {
   "path": "/tr/edit-pdf-without-adobe",
   "lang": "tr",
-  "hash": "7bba477904d1",
+  "hash": "87e9e7f12f3f",
   "lastmod": "2026-12-08"
  },
  {
   "path": "/tr/edit-text-in-pdf",
   "lang": "tr",
-  "hash": "d6233c0434ab",
+  "hash": "3d4f3dca4c0d",
   "lastmod": "2026-12-08"
  },
  {
   "path": "/tr/edit-turkish-pdf",
   "lang": "tr",
-  "hash": "85d748b7db4c",
+  "hash": "a8b2f812977b",
   "lastmod": "2026-12-08"
  },
  {
   "path": "/tr/fill-pdf-form",
   "lang": "tr",
-  "hash": "1ffe1024d1c2",
+  "hash": "5a825da38e5f",
   "lastmod": "2026-12-08"
  },
  {
   "path": "/tr/",
   "lang": "tr",
-  "hash": "f580bbe60080",
+  "hash": "27afa8f59f1c",
   "lastmod": "2026-12-08"
  },
  {
   "path": "/tr/sign-pdf",
   "lang": "tr",
-  "hash": "2592b31a19ab",
+  "hash": "825724a29278",
   "lastmod": "2026-12-08"
  }
 ];

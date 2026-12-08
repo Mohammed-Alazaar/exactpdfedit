@@ -103,6 +103,7 @@ ${image ? `<meta property="og:image" content="${esc(image)}">\n<meta name="twitt
 <link href="https://fonts.googleapis.com/css2?${fonts}&display=swap" rel="stylesheet">
 <script src="/assets/theme.js"></script>
 <script src="/assets/nav-account.js"></script>
+<script src="/assets/welcome.js" defer></script>
 <script src="/assets/clarity.js"></script>
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-1013729582048764" crossorigin="anonymous"></script>
 <link rel="stylesheet" href="/assets/site.css">

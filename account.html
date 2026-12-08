@@ -60,7 +60,7 @@ function signedOut() {
   view.innerHTML = `<h1>Your ExactPDFEdit account</h1>
     <p class="lede">An account is free and optional. It lets you save your signature and keep PDFs to open again later.</p>
     <div class="card-auth"></div>`;
-  authForm(view.querySelector(".card-auth"), { onDone: () => { location.href = home; }, confirmNext: home });
+  authForm(view.querySelector(".card-auth"), { onDone: () => { location.href = home; }, confirmNext: home, startWith: new URLSearchParams(location.search).get("tab") === "signup" ? "signup" : "signin" });
 }
 function setNewPassword() {
   view.innerHTML = `<h1>Choose a new password</h1>
