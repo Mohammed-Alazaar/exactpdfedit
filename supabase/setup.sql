@@ -93,6 +93,14 @@ drop trigger if exists documents_limit on public.documents;
 create trigger documents_limit before insert on public.documents
   for each row execute function public.enforce_user_limits();
 
+-- Table permissions for the website's signed-in users (newer Supabase projects don't grant these automatically).
+-- Row-level security above still limits every user to their own rows.
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on public.signatures, public.documents to authenticated;
+grant select on public.profiles to authenticated;
+revoke update on public.profiles from authenticated;
+grant update (display_name) on public.profiles to authenticated;
+
 -- 4. Storage buckets (private). Files are stored as <user id>/<file id>.<ext>
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values
