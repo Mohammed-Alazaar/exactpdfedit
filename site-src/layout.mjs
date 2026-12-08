@@ -26,7 +26,7 @@ export const TOOLS = [
 export const UI = {
   en: {
     home: "ExactPDFEdit home", features: "Features", languages: "Languages", blog: "Blog", faq: "FAQ",
-    open: "Open the editor", signin: "Sign in", myfiles: "My files", light: "Switch to light mode", dark: "Switch to dark mode",
+    open: "Open the editor", openShort: "Open editor", menu: "Menu", signin: "Sign in", myfiles: "My files", light: "Switch to light mode", dark: "Switch to dark mode",
     product: "Product", tools: "Tools", legal: "Legal", contact: "Contact", editor: "Editor",
     privacy: "Privacy", terms: "Terms", licenses: "Open-source licenses",
     tagline: "Edit the text already in your PDF, free, right in your browser.",
@@ -39,7 +39,7 @@ export const UI = {
   },
   ar: {
     home: "الصفحة الرئيسية لـ ExactPDFEdit", features: "المزايا", languages: "اللغات", blog: "المدونة", faq: "الأسئلة الشائعة",
-    open: "افتح المحرّر", signin: "تسجيل الدخول", myfiles: "ملفاتي", light: "التبديل إلى الوضع الفاتح", dark: "التبديل إلى الوضع الداكن",
+    open: "افتح المحرّر", openShort: "المحرّر", menu: "القائمة", signin: "تسجيل الدخول", myfiles: "ملفاتي", light: "التبديل إلى الوضع الفاتح", dark: "التبديل إلى الوضع الداكن",
     product: "المنتج", tools: "الأدوات", legal: "قانوني", contact: "تواصل معنا", editor: "المحرّر",
     privacy: "الخصوصية", terms: "الشروط", licenses: "تراخيص المصادر المفتوحة",
     tagline: "عدّل النص الموجود في ملف PDF مجانًا، داخل متصفحك مباشرة.",
@@ -52,7 +52,7 @@ export const UI = {
   },
   tr: {
     home: "ExactPDFEdit ana sayfa", features: "Özellikler", languages: "Diller", blog: "Blog", faq: "SSS",
-    open: "Düzenleyiciyi aç", signin: "Giriş yap", myfiles: "Dosyalarım", light: "Açık temaya geç", dark: "Koyu temaya geç",
+    open: "Düzenleyiciyi aç", openShort: "Düzenleyici", menu: "Menü", signin: "Giriş yap", myfiles: "Dosyalarım", light: "Açık temaya geç", dark: "Koyu temaya geç",
     product: "Ürün", tools: "Araçlar", legal: "Yasal", contact: "İletişim", editor: "Düzenleyici",
     privacy: "Gizlilik", terms: "Koşullar", licenses: "Açık kaynak lisansları",
     tagline: "PDF'nizdeki mevcut metni ücretsiz düzenleyin, doğrudan tarayıcınızda.",
@@ -120,6 +120,18 @@ function langMenu(lang, alt) {
     <div class="lm-list" role="list">${LANGS.filter((l) => alt[l]).map((l) => `<a role="listitem" href="${esc(alt[l])}" hreflang="${l}" lang="${l}"${l === lang ? ' aria-current="true"' : ""}>${LANG_NAME[l]}</a>`).join("")}</div></details>`;
 }
 
+// Phone menu (under 820px): one button that holds the links, account, language and theme.
+function mobileMenu(lang, alt) {
+  const u = UI[lang], P = prefix(lang);
+  return `<details class="mnav"><summary aria-label="${esc(u.menu)}"><svg class="i open-i" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg class="i close-i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></summary>
+  <div class="mnav-panel">
+    <nav aria-label="${esc(u.menu)}"><a href="${P}/#features">${esc(u.features)}</a><a href="${P}/#languages">${esc(u.languages)}</a><a href="${P}/blog">${esc(u.blog)}</a><a href="${P}/#faq">${esc(u.faq)}</a></nav>
+    <div class="mnav-acct" data-account-lite data-l-signin="${esc(u.signin)}" data-l-files="${esc(u.myfiles)}"></div>
+    ${alt ? `<div class="mnav-row"><span>${esc(u.language)}</span><div class="mnav-langs">${LANGS.filter((l) => alt[l]).map((l) => `<a href="${esc(alt[l])}" hreflang="${l}" lang="${l}"${l === lang ? ' aria-current="true"' : ""}>${LANG_NAME[l]}</a>`).join("")}</div></div>` : ""}
+    <button class="mnav-theme" type="button" data-theme-toggle data-l-light="${esc(u.light)}" data-l-dark="${esc(u.dark)}">${ICON_SUN}${ICON_MOON}<span class="tlabel">${esc(u.light)}</span></button>
+  </div></details>`;
+}
+
 export function header(lang, alt) {
   const u = UI[lang], P = prefix(lang);
   return `
@@ -133,7 +145,8 @@ export function header(lang, alt) {
     ${alt ? langSwitch(lang, alt) + langMenu(lang, alt) : ""}
     <div data-account-lite data-l-signin="${esc(u.signin)}" data-l-files="${esc(u.myfiles)}"></div>
     <button class="icon" data-theme-toggle aria-label="${esc(u.light)}" data-l-light="${esc(u.light)}" data-l-dark="${esc(u.dark)}">${ICON_SUN}${ICON_MOON}</button>
-    <a class="btn primary" href="/editor">${esc(u.open)}</a>
+    <a class="btn primary" href="/editor"><span class="full">${esc(u.open)}</span><span class="short">${esc(u.openShort)}</span></a>
+    ${mobileMenu(lang, alt)}
   </div>
 </header>`;
 }

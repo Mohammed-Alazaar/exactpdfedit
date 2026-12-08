@@ -9,6 +9,7 @@
     for (var i = 0; i < bs.length; i++) {
       var label = light ? (bs[i].getAttribute("data-l-dark") || "Switch to dark mode") : (bs[i].getAttribute("data-l-light") || "Switch to light mode");
       bs[i].setAttribute("aria-label", label); bs[i].title = label;
+      var tl = bs[i].querySelector(".tlabel"); if (tl) tl.textContent = label;
     }
   }
   document.addEventListener("click", function (e) {
