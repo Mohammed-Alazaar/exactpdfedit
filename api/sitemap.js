@@ -5,9 +5,11 @@ import { rest } from "../site-src/supa.mjs";
 
 const x = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
 function entry(paths, lastmod) {
-  // one <url> per language, each listing all language alternates
-  return LANGS.filter((l) => paths[l]).map((l) => `  <url><loc>${x(SITE + paths[l])}</loc>${lastmod ? `<lastmod>${lastmod.slice(0, 10)}</lastmod>` : ""}
-${LANGS.filter((k) => paths[k]).map((k) => `    <xhtml:link rel="alternate" hreflang="${k}" href="${x(SITE + paths[k])}"/>`).join("\n")}${paths.en && Object.keys(paths).length > 1 ? `\n    <xhtml:link rel="alternate" hreflang="x-default" href="${x(SITE + paths.en)}"/>` : ""}
+  // One <url> per address. Language versions are linked with hreflang tags in each page's <head>,
+  // so the sitemap stays plain (browsers then show it as a readable XML tree).
+  return LANGS.filter((l) => paths[l]).map((l) => `  <url>
+    <loc>${x(SITE + paths[l])}</loc>${lastmod ? `
+    <lastmod>${lastmod.slice(0, 10)}</lastmod>` : ""}
   </url>`).join("\n");
 }
 
@@ -44,8 +46,7 @@ export default async function handler(req, res) {
   const parts = items.map((i) => entry(i.paths, i.lastmod));
   res.setHeader("Content-Type", "application/xml; charset=utf-8");
   res.status(200).send(`<?xml version="1.0" encoding="UTF-8"?>
-<?xml-stylesheet type="text/xsl" href="/sitemap.xsl"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${parts.join("\n")}
 </urlset>
 `);
