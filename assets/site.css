@@ -61,6 +61,9 @@ footer li{margin:6px 0}
 footer li a{color:var(--mute);text-decoration:none}
 footer li a:hover{color:var(--ink);text-decoration:underline}
 footer .fine{margin-top:36px;padding-top:20px;border-top:1px solid var(--line);color:var(--mute);font-size:14px;display:flex;gap:16px;flex-wrap:wrap;justify-content:space-between}
+footer .fine a.dev{color:var(--ink);text-decoration:none;display:inline-flex;vertical-align:middle;opacity:.9}
+footer .fine a.dev:hover{opacity:1}
+footer .fine .tp-logo{height:18px;width:auto;display:block}
 @media (max-width:760px){footer .cols{grid-template-columns:1fr 1fr}footer .cols>div:first-child{grid-column:1/-1}}
 
 /* legal / text pages */

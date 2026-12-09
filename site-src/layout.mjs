@@ -2,6 +2,7 @@
 import DE from "./i18n/de.mjs";
 import ES from "./i18n/es.mjs";
 import FR from "./i18n/fr.mjs";
+import TP_LOGO from "./techparadice-logo.mjs";
 // Canonical host: Vercel serves www and 308-redirects the bare domain to it, so every canonical,
 // hreflang, sitemap and llms.txt URL must use www (a canonical that redirects confuses crawlers).
 export const SITE = "https://www.exactpdfedit.com";
@@ -76,6 +77,17 @@ export const UI = {
 UI.de = DE.ui;
 UI.es = ES.ui;
 UI.fr = FR.ui;
+// Company that develops and operates the site (footer credit, imprint, schema). Legal details live in /imprint.
+export const COMPANY = { name: "TechParadice", legalName: "TechParadice Ltd. Şti.", url: "https://www.techparadice.com" };
+const CREDIT = {
+  en: { rights: "All rights reserved.", devBy: "Developed by", imprint: "Legal notice" },
+  ar: { rights: "جميع الحقوق محفوظة.", devBy: "تطوير", imprint: "البيانات القانونية" },
+  tr: { rights: "Tüm hakları saklıdır.", devBy: "Geliştirici:", imprint: "Künye" },
+  de: { rights: "Alle Rechte vorbehalten.", devBy: "Entwickelt von", imprint: "Impressum" },
+  es: { rights: "Todos los derechos reservados.", devBy: "Desarrollado por", imprint: "Aviso legal" },
+  fr: { rights: "Tous droits réservés.", devBy: "Développé par", imprint: "Mentions légales" },
+};
+for (const l of LANGS) Object.assign(UI[l], CREDIT[l]);
 
 const ICON_SUN = '<svg class="i sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
 const ICON_MOON = '<svg class="i moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z"/></svg>';
@@ -187,10 +199,10 @@ export function footer(lang, alt) {
       <div><a class="brand" href="${P}/"><b>T</b><span>Exact<i>PDF</i>Edit</span></a><p class="muted" style="margin:12px 0 0;max-width:36ch">${esc(u.tagline)}</p>${alt ? langSwitch(lang, alt) : ""}</div>
       <div><h4>${esc(u.product)}</h4><ul><li><a href="/editor">${esc(u.editor)}</a></li><li><a href="${P}/#features">${esc(u.features)}</a></li>${BLOG_LANGS.includes(lang) ? `<li><a href="${P}/blog">${esc(u.blog)}</a></li>` : ""}<li><a href="/files">${esc(u.myfiles)}</a></li></ul></div>
       <div><h4>${esc(u.tools)}</h4><ul>${TOOLS.map((t) => `<li><a href="${P}/${t.slug}">${esc(t.t[lang])}</a></li>`).join("")}</ul></div>
-      <div><h4>${esc(u.legal)}</h4><ul><li><a href="/privacy">${esc(u.privacy)}</a></li><li><a href="/terms">${esc(u.terms)}</a></li><li><a href="/licenses">${esc(u.licenses)}</a></li><li><a href="/sitemap">Sitemap</a></li></ul></div>
+      <div><h4>${esc(u.legal)}</h4><ul><li><a href="/privacy">${esc(u.privacy)}</a></li><li><a href="/terms">${esc(u.terms)}</a></li><li><a href="/licenses">${esc(u.licenses)}</a></li><li><a href="/imprint">${esc(u.imprint)}</a></li><li><a href="/sitemap">Sitemap</a></li></ul></div>
       <div><h4>${esc(u.contact)}</h4><ul><li><a href="mailto:hello@exactpdfedit.com" dir="ltr">hello@exactpdfedit.com</a></li></ul></div>
     </div>
-    <div class="fine"><span>© 2026 ExactPDFEdit</span><span>${esc(u.fine)}</span></div>
+    <div class="fine"><span>© 2026 ${COMPANY.name}. ${esc(u.rights)}</span><span>${esc(u.devBy)} <a class="dev" href="${COMPANY.url}" rel="noopener" aria-label="${COMPANY.name}">${TP_LOGO}</a></span></div>
   </div>
 </footer>`;
 }

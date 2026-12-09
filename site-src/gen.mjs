@@ -3,7 +3,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { LANGS, TOOLS, UI, SITE, prefix, esc, head, header, footer, tail, dropZone } from "./layout.mjs";
+import { LANGS, TOOLS, UI, SITE, COMPANY, prefix, esc, head, header, footer, tail, dropZone } from "./layout.mjs";
 import { homeMeta, homeBody, homeFaq, demoScript } from "./home.mjs";
 import { PAGES, UC_UI } from "./usecases.mjs";
 
@@ -17,10 +17,12 @@ const app = (lang, url, desc) => ({
   "@type": "WebApplication", name: "ExactPDFEdit", url, description: desc, applicationCategory: "BusinessApplication",
   operatingSystem: "Any (web browser)", inLanguage: lang, offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
   isAccessibleForFree: true, browserRequirements: "Requires JavaScript and WebAssembly", publisher: { "@id": SITE + "/#org" },
+  creator: { "@id": SITE + "/#developer" },
 });
 // Who runs the site and what it is: lets search engines and AI assistants tie every page to one entity.
 const org = () => ({ "@type": "Organization", "@id": SITE + "/#org", name: "ExactPDFEdit", url: SITE + "/",
-  logo: SITE + "/assets/favicon.svg", email: "hello@exactpdfedit.com" });
+  logo: SITE + "/assets/favicon.svg", email: "hello@exactpdfedit.com",
+  parentOrganization: { "@type": "Organization", "@id": SITE + "/#developer", name: COMPANY.name, legalName: COMPANY.legalName, url: COMPANY.url } });
 const site = (lang) => ({ "@type": "WebSite", "@id": SITE + "/#website", name: "ExactPDFEdit", url: SITE + "/", inLanguage: LANGS, publisher: { "@id": SITE + "/#org" } });
 const howTo = (name, desc, steps, url) => ({ "@type": "HowTo", name, description: desc, url, totalTime: "PT2M",
   tool: { "@type": "HowToTool", name: "ExactPDFEdit (free, in the browser)" },

@@ -45,7 +45,7 @@ export default async function handler(req, res) {
   for (const l of LANGS.filter((l) => l !== "en" && byLang[l]?.length)) {
     out.push(`## Blog posts (${LANG_NAME[l]})`, ``, ...byLang[l].map((p) => `- [${plain(p.title)}](${SITE}${prefix(l)}/blog/${p.slug})`), ``);
   }
-  out.push(`## Optional`, ``, `- [Sitemap](${SITE}/sitemap.xml): every page and post in every language.`, `- [Open-source licenses](${SITE}/licenses)`, `- Contact: hello@exactpdfedit.com`, ``);
+  out.push(`## Optional`, ``, `- [Sitemap](${SITE}/sitemap.xml): every page and post in every language.`, `- [Open-source licenses](${SITE}/licenses)`, `- [Legal notice](${SITE}/imprint): ExactPDFEdit is developed and operated by TechParadice (https://www.techparadice.com).`, `- Contact: hello@exactpdfedit.com`, ``);
   res.setHeader("Content-Type", "text/plain; charset=utf-8");
   res.setHeader("Cache-Control", "public, s-maxage=3600, stale-while-revalidate=86400");
   res.status(200).send(out.join("\n"));
