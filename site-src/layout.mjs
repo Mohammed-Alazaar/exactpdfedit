@@ -2,6 +2,7 @@
 import DE from "./i18n/de.mjs";
 import ES from "./i18n/es.mjs";
 import FR from "./i18n/fr.mjs";
+import TP_LOGO from "./techparadice-logo.mjs";
 // Canonical host: Vercel serves www and 308-redirects the bare domain to it, so every canonical,
 // hreflang, sitemap and llms.txt URL must use www (a canonical that redirects confuses crawlers).
 export const SITE = "https://www.exactpdfedit.com";
@@ -201,7 +202,7 @@ export function footer(lang, alt) {
       <div><h4>${esc(u.legal)}</h4><ul><li><a href="/privacy">${esc(u.privacy)}</a></li><li><a href="/terms">${esc(u.terms)}</a></li><li><a href="/licenses">${esc(u.licenses)}</a></li><li><a href="/imprint">${esc(u.imprint)}</a></li><li><a href="/sitemap">Sitemap</a></li></ul></div>
       <div><h4>${esc(u.contact)}</h4><ul><li><a href="mailto:hello@exactpdfedit.com" dir="ltr">hello@exactpdfedit.com</a></li></ul></div>
     </div>
-    <div class="fine"><span>© 2026 ${COMPANY.name}. ${esc(u.rights)}</span><span>${esc(u.devBy)} <a class="dev" href="${COMPANY.url}" rel="noopener">${COMPANY.name}</a></span></div>
+    <div class="fine"><span>© 2026 ${COMPANY.name}. ${esc(u.rights)}</span><span>${esc(u.devBy)} <a class="dev" href="${COMPANY.url}" rel="noopener" aria-label="${COMPANY.name}">${TP_LOGO}</a></span></div>
   </div>
 </footer>`;
 }
