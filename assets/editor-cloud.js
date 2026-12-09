@@ -50,6 +50,7 @@ saveBtn.onclick = async () => {
     EPE.docId = row.id;
     const u = new URL(location.href); u.searchParams.set("doc", row.id); u.hash = ""; history.replaceState(null, "", u);
     toast(T("Saved to My files: {name}", { name: row.name }));
+    window.dispatchEvent(new Event("epe-saved"));
   } catch (e) { toast(T("Couldn't save: {err}", { err: niceError(e) })); }
   finally { saving = false; label.textContent = was; syncSave(); }
 };

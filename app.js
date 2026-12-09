@@ -111,6 +111,7 @@ async function openBytes(bytes, name, docId = null) {
   }
   fileName = name || "document.pdf";
   EPE.docId = docId;
+  dirty = false; clearTimeout(asT); fbMarks.clear();
   setClip(null); // a copied image belongs to the previous file
   $("#drop").classList.add("hide");
   $("#dl").disabled = false;
@@ -120,6 +121,7 @@ async function openBytes(bytes, name, docId = null) {
   if (startTool) { const t = startTool; startTool = null; if (t === "sign") setTimeout(() => $("#tSign")?.click(), 300); else if (t === "text") setTimeout(() => $("#tText").click(), 0); }
   toast(t(ed.pageCount() > 1 ? "Opened {name} · {n} pages. Click any text to edit it." : "Opened {name} · 1 page. Click any text to edit it.", { name: fileName, n: ed.pageCount() }));
   window.dispatchEvent(new CustomEvent("epe-opened", { detail: { saved: !!EPE.docId } }));
+  afterOpen(bytes);
 }
 async function openFile(f) {
   if (!f) return;
@@ -211,6 +213,7 @@ function pageOp(label, fn, msg, scrollTo) {
   let r;
   try { try { ed.doc.beginOperation(label); } catch (_) {} r = fn(); try { ed.doc.endOperation(); } catch (_) {} }
   catch (e) { try { ed.doc.abandonOperation(); } catch (_) {} console.error(e); toast(t("That didn't work: {err}", { err: e.message || e })); return; }
+  markDirty();
   rebuildPages(typeof scrollTo === "function" ? scrollTo(r) : scrollTo);
   toast(msg);
 }
@@ -249,6 +252,7 @@ function drawOverlay(p) {
     place(d, p, [run.bbox[0] - 1, run.bbox[1] - 1, run.bbox[2] + 1, run.bbox[3] + 1]);
     d.dataset.t = run.text;
     d.title = run.editable ? `${run.fontLabel}, ${round(run.size)} pt` : t("Rotated text can't be edited yet");
+    if (isFallbackRun(p, run)) { d.classList.add("fbk"); d.title = t("Uses a similar font: the original font doesn't have every letter of this line") + " · " + d.title; }
     bindRunPointer(p, run, d);
     p.ov.append(d);
   }
@@ -338,7 +342,15 @@ function textInspector(box, s) {
   del.classList.add("danger");
   box.append(el("div", { className: "tbrow acts" }, ed1, del));
   box.append(el("p", { className: "muted hint" }, t("Drag the line to move it. Alignment sets which edge stays put when the text gets longer or shorter.")));
-  if (s.result) box.append(el("div", { className: "status " + (s.result.mode === "original" ? "ok" : "warn") }, s.result.msg));
+  if (s.result) {
+    const st = el("div", { className: "status " + (s.result.mode === "original" ? "ok" : "warn") }, s.result.msg);
+    if (s.result.mode === "fallback") {
+      const miss = (s.result.notInFile || []).filter((c) => c.length === 1 && c !== " ");
+      if (miss.length) st.append(el("div", { className: "miss" }, t("Not in the original font: {chars}", { chars: miss.slice(0, 8).join(" ") })));
+      st.append(el("button", { type: "button", className: "fixfont", onclick: () => undoKeepFont(p, s.result) }, s.result.retype ? t("Undo and keep the original font") : t("Undo")));
+    }
+    box.append(st);
+  }
 }
 function ico(k) {
   const d = { al: "M4 6h16M4 10h10M4 14h16M4 18h10", ac: "M4 6h16M7 10h10M4 14h16M7 18h10", ar: "M4 6h16M10 10h10M4 14h16M10 18h10",
@@ -446,14 +458,15 @@ function focusEnd(box, selectAll) {
 }
 function wireBox(box, onCommit) {
   let done = false;
-  const finish = (ok) => {
+  const finish = (ok, nav) => {
     if (done) return; done = true;
     const text = box.textContent.replace(/\n/g, " ");
     box.remove(); editing = null;
-    if (ok) onCommit(text);
+    if (ok) onCommit(text, nav);
   };
   box.addEventListener("keydown", (e) => {
     if (e.key === "Enter") { e.preventDefault(); finish(true); }
+    else if (e.key === "Tab") { e.preventDefault(); finish(true, e.shiftKey ? -1 : 1); }
     else if (e.key === "Escape") { e.preventDefault(); finish(false); }
     e.stopPropagation();
   });
@@ -478,9 +491,10 @@ function openRunEditor(p, run, el) {
   box.style.minWidth = (b[2] - b[0]) * Z + "px";
   box.dir = "auto";
   if (run.align === "right") { box.style.left = "auto"; box.style.right = (p.x0 + p.w - b[2]) * Z + "px"; box.style.textAlign = "right"; }
-  wireBox(box, (text) => {
-    if (text === run.text) return;
-    commitEdit(p, run, text);
+  wireBox(box, (text, nav) => {
+    const go = () => { if (nav) gotoNextRun(p, run, nav); };
+    if (text === run.text) { go(); return; }
+    commitEdit(p, run, text).then(go);
   });
   editing.run = run;
   focusEnd(box, false);
@@ -496,17 +510,17 @@ async function commitEdit(p, run, text) {
       else if (m === "original") msg = t("Kept the original font ({font}).", { font: run.fontLabel });
       else if (m === "shaped" && !/[\u0600-\u06FF]/.test(text)) msg = t("Written with the Noto font for this language.");
       else if (m === "shaped") msg = t("Arabic written right-to-left with joined letters, in {font} (the file's own Arabic font can't be reused for new words).", { font: (res.arKey.startsWith("sans") ? "Noto Sans Arabic" : "Noto Naskh Arabic") + (res.arKey.endsWith("700") ? " Bold" : "") });
-      else msg = fallbackMsg(run, res);
+      else { msg = fallbackMsg(run, res); markFallback(p, run); }
       if (res.overflow > 2) msg += " " + t("The new text is {n} pt wider than before; check it doesn't overlap.", { n: round(res.overflow) });
       toast(msg, 5200);
       const nr = findNear(p, run);
-      if (nr) { if (run.align && nr.run.align !== run.align) nr.run.align = run.align; select({ p, kind: "run", item: nr.run, result: { mode: m === "shaped" ? "original" : m, msg } }); nr.el.classList.add("sel"); }
+      if (nr) { if (run.align && nr.run.align !== run.align) nr.run.align = run.align; select({ p, kind: "run", item: nr.run, result: { mode: m === "shaped" ? "original" : m, msg, text, notInFile: res.notInFile, retype: m === "fallback" } }); nr.el.classList.add("sel"); }
     });
 }
 const LIB_LABEL = { LiberationSans: "Liberation Sans (" + t("same size as {f}", { f: "Arial" }) + ")", LiberationSerif: "Liberation Serif (" + t("same size as {f}", { f: "Times New Roman" }) + ")", LiberationMono: "Liberation Mono (" + t("same size as {f}", { f: "Courier New" }) + ")" };
 function fontNice(n) { const fam = Object.keys(LIB_LABEL).find((k) => n.startsWith(k)); if (fam) { const st = n.slice(fam.length + 1).replace("Regular", "").replace(/([a-z])([A-Z])/g, "$1 $2"); return LIB_LABEL[fam].replace(" (", (st ? " " + st : "") + " ("); } return n.replace(/-/g, " ").replace("Oblique", "Italic"); }
 function fallbackMsg(run, res) {
-  let m = t(res.otherScripts ? "The file only carries the letters it already used in {font}, and some of what you typed isn't among them, so this line now uses {fb}, with Noto fonts for the other languages." : "The file only carries the letters it already used in {font}, and some of what you typed isn't among them, so this line now uses {fb}.", { font: run.fontLabel, fb: fontNice(res.fallbackName) });
+  let m = t("This file doesn't include every letter you typed, so this line uses a similar font: {fb}.", { fb: fontNice(res.fallbackName) });
   if (res.missing && res.missing.length) m += " " + t("Note: {chars} can't be shown and became \"?\".", { chars: fmtMissing(res.missing) });
   return m;
 }
@@ -565,14 +579,14 @@ async function restyle(p, run, ch, label) {
     else if (res.mode === "styled") msg = t("Now in {font}.", { font: fontNice(res.fallbackName) });
     else if (res.mode === "shaped" && !/[\u0600-\u06FF]/.test(text)) msg = t("Written with the Noto font for this language.");
     else if (res.mode === "shaped") msg = t("Arabic in {font}.", { font: (res.arKey.startsWith("sans") ? "Noto Sans Arabic" : "Noto Naskh Arabic") + (res.arKey.endsWith("700") ? " Bold" : "") });
-    else msg = fallbackMsg(run, res);
+    else { msg = fallbackMsg(run, res); markFallback(p, run, target); }
     if (res.missing && res.missing.length && res.mode !== "fallback") msg += ` ${fmtMissing(res.missing)} can't be shown in this font.`;
     if (label === "Move text") msg = t("Moved.") + " " + msg;
     toast(msg, 4200);
     const nr = findAt(p, target);
     if (nr) {
       nr.run.align = align;
-      select({ p, kind: "run", item: nr.run, family: keepFamily ? "original" : undefined, result: { mode: res.mode === "fallback" ? "fallback" : "original", msg } });
+      select({ p, kind: "run", item: nr.run, family: keepFamily ? "original" : undefined, result: { mode: res.mode === "fallback" ? "fallback" : "original", msg, notInFile: res.notInFile } });
       nr.el.classList.add("sel");
     }
   });
@@ -618,7 +632,11 @@ function bindRunPointer(p, run, d) {
       d.removeEventListener("pointermove", move); d.removeEventListener("pointerup", up); d.removeEventListener("pointercancel", up);
       clearTimeout(lp); d._lpArmed = false; d.classList.remove("lp");
       if (aborted) return;
-      if (!moved) { if (ev.type === "pointerup") openRunEditor(p, run, d); return; }
+      if (!moved) {
+        if (ev.type !== "pointerup") return;
+        if (ev.pointerType === "touch" && phone() && run.size * zoom < 13) zoomToRun(p, run); else openRunEditor(p, run, d);
+        return;
+      }
       const pt = ptOf(p, ev);
       const dx = pt[0] - start[0], dy = pt[1] - start[1];
       ghost.keep = true;
@@ -770,6 +788,7 @@ async function doOp(p, label, fn, okMsg, after) {
     toast(t("That edit failed: {err}", { err: e.message || e }) + (at ? " [" + at + "]" : ""), 9000); return;
   }
   ed.fontInfoCache.clear();
+  markDirty();
   if (sel && (sel.kind === "img" || sel.p === p)) select(null);
   await rerender(p);
   updateUndo();
@@ -786,6 +805,7 @@ async function undoRedo(which) {
   closeEditor(false);
   try { which === "undo" ? ed.doc.undo() : ed.doc.redo(); } catch (e) { toast(t(which === "undo" ? "Nothing to undo." : "Nothing to redo.")); return; }
   ed.fontInfoCache.clear();
+  markDirty();
   if (ed.pageCount() !== pages.length) { const k = currentPage(); rebuildPages(Math.min(k, ed.pageCount() - 1)); return; }
   select(null); rerenderAll(); updateUndo();
 }
@@ -1128,12 +1148,12 @@ Object.assign(EPE, {
   fileName: () => fileName, setFileName: (n) => { fileName = n; },
   pageCount: () => (ed ? ed.pageCount() : 0),
 });
-$("#dl").onclick = async () => {
+$("#dl").onclick = () => { if (ed) { closeEditor(true); askFileName(doDownload); } };
+async function doDownload(name) {
   if (!ed) return;
   closeEditor(true);
   let bytes;
   try { bytes = buildBytes(); } catch (e) { toast(t("Couldn't build the PDF: {err}", { err: e.message || e })); return; }
-  const name = fileName.replace(/\.pdf$/i, "") + "-edited.pdf";
   const cap = await dlCap;
   if (cap) {
     try { await cap.save({ filename: name, data: new Blob([bytes], { type: "application/pdf" }) }); toast(t("Saved {name}", { name })); window.dispatchEvent(new Event("epe-downloaded")); }
@@ -1145,7 +1165,7 @@ $("#dl").onclick = async () => {
   setTimeout(() => URL.revokeObjectURL(url), 4000);
   toast(t("Downloaded {name}", { name }));
   window.dispatchEvent(new Event("epe-downloaded"));
-};
+}
 
 // ---------- copy / paste images ----------
 function setClip(c) { clip = c; document.body.classList.toggle("has-clip", !!c); }
@@ -1228,7 +1248,7 @@ async function shareDoc() {
   closeEditor(true);
   let bytes;
   try { bytes = buildBytes(); } catch (e) { toast(t("Couldn't build the PDF: {err}", { err: e.message || e })); return; }
-  const name = fileName.replace(/\.pdf$/i, "") + "-edited.pdf";
+  const name = outName();
   const file = new File([bytes], name, { type: "application/pdf" });
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
     try { await navigator.share({ files: [file], title: name }); } catch (e) { if (e && e.name !== "AbortError") toast(t("Sharing failed. Use Download instead.")); }
@@ -1299,3 +1319,349 @@ $("#redo").title = t("Redo") + (isMac ? " (⇧⌘Z)" : " (Ctrl+Shift+Z, Ctrl+Y)"
 $("#dl").title = t("Download PDF") + ` (${MOD}S)`;
 document.querySelectorAll(".kmod").forEach((x) => { x.textContent = isMac ? "⌘" : "Ctrl"; });
 window.addEventListener("resize", () => { /* keep zoom; pages are centred */ });
+
+// =====================================================================
+// Keep work safe: warn before leaving, keep a copy in this browser, recent files
+// =====================================================================
+let dirty = false, asT = 0, curRecent = null, reopenId = null;
+const fbMarks = new Map(); // page index -> lines that now use a similar font
+const LS = (() => {
+  let dbp = null;
+  const db = () => dbp || (dbp = new Promise((res, rej) => {
+    const r = indexedDB.open("epe-local", 1);
+    r.onupgradeneeded = () => r.result.createObjectStore("kv");
+    r.onsuccess = () => res(r.result); r.onerror = () => { dbp = null; rej(r.error); };
+  }));
+  const run = async (m, fn) => { const d = await db(); return new Promise((res, rej) => { const tx = d.transaction("kv", m); const r = fn(tx.objectStore("kv")); tx.oncomplete = () => res(r && r.result); tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error); }); };
+  return { get: (k) => run("readonly", (s) => s.get(k)), put: (k, v) => run("readwrite", (s) => s.put(v, k)), del: (k) => run("readwrite", (s) => s.delete(k)) };
+})();
+const RECENT_MAX = 6, RECENT_BYTES = 80 * 1048576;
+async function recentList() { try { return (await LS.get("recent")) || []; } catch (_) { return []; } }
+async function recentPut(entry, bytes) {
+  if (bytes.length > RECENT_BYTES) return;
+  let list = (await recentList()).filter((r) => r.id !== entry.id);
+  list.unshift(entry);
+  const drop = list.slice(RECENT_MAX); list = list.slice(0, RECENT_MAX);
+  await LS.put("f:" + entry.id, bytes);
+  await LS.put("recent", list);
+  for (const r of drop) LS.del("f:" + r.id).catch(() => {});
+}
+async function recentRemove(id) { const list = (await recentList()).filter((r) => r.id !== id); await LS.put("recent", list); await LS.del("f:" + id); }
+function markDirty() { dirty = true; clearTimeout(asT); asT = setTimeout(autosave, 1200); }
+async function autosave() {
+  if (!ed || !curRecent) return;
+  try {
+    const bytes = ed.save();
+    await recentPut({ ...curRecent, at: Date.now(), edited: true, pages: ed.pageCount(), docId: EPE.docId || null }, bytes);
+    curRecent.edited = true;
+  } catch (e) { console.warn("autosave", e); }
+}
+window.addEventListener("beforeunload", (e) => { if (dirty && ed) { e.preventDefault(); e.returnValue = ""; } });
+window.addEventListener("epe-downloaded", () => { dirty = false; });
+window.addEventListener("epe-saved", () => { dirty = false; if (curRecent) autosave(); });
+function afterOpen(bytes) {
+  const sample = /^sample-/.test(fileName);
+  if (reopenId) { curRecent = { id: reopenId, name: fileName, at: Date.now(), pages: ed.pageCount() }; reopenId = null; recentList().then((l) => { const r = l.find((x) => x.id === curRecent.id); if (r) curRecent.edited = r.edited; }); }
+  else if (!sample) { curRecent = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: fileName, at: Date.now(), pages: ed.pageCount(), edited: false }; recentPut(curRecent, bytes).catch(() => {}); }
+  else curRecent = null;
+  flashRuns(1800);
+  setTimeout(() => startTour(), phone() ? 3500 : 1900);
+}
+async function openRecent(id) {
+  try {
+    const list = await recentList(), r = list.find((x) => x.id === id);
+    const bytes = await LS.get("f:" + id);
+    if (!r || !bytes) { toast(t("That file is no longer stored in this browser.")); recentRemove(id).catch(() => {}); showRecent(); return; }
+    reopenId = id;
+    if (/[^\x00-\x7f]/.test(r.name)) ensureComplex().catch(() => {});
+    await openBytes(bytes, r.name, r.docId || null);
+  } catch (e) { toast(t("Couldn't open this file: {err}", { err: e.message || e })); }
+}
+function ago(ts) {
+  const m = Math.round((Date.now() - ts) / 60000);
+  if (m < 1) return t("just now");
+  if (m < 60) return t("{n} min ago", { n: m });
+  const h = Math.round(m / 60); if (h < 24) return t("{n} h ago", { n: h });
+  return new Date(ts).toLocaleDateString();
+}
+async function showRecent() {
+  const host = $("#recent"); if (!host) return;
+  const list = await recentList();
+  host.textContent = "";
+  if (!list.length) { host.hidden = true; return; }
+  host.hidden = false;
+  const last = list[0];
+  if (last.edited) {
+    host.append(el("div", { className: "resume" },
+      el("div", {}, el("b", {}, t("Continue where you left off")), el("span", { className: "muted" }, `${last.name} · ${ago(last.at)}`)),
+      el("button", { type: "button", className: "primary", onclick: () => openRecent(last.id) }, t("Continue"))));
+  }
+  host.append(el("h3", {}, t("Recent files on this device")));
+  const ul = el("ul");
+  for (const r of list) {
+    ul.append(el("li", {},
+      el("button", { type: "button", className: "rf", title: t("Open"), onclick: () => openRecent(r.id) },
+        el("span", { className: "rn" }, r.name), el("span", { className: "muted" }, `${r.edited ? t("edited") + " · " : ""}${ago(r.at)}`)),
+      el("button", { type: "button", className: "rx", title: t("Remove from this list"), "aria-label": t("Remove from this list"), onclick: async () => { await recentRemove(r.id).catch(() => {}); showRecent(); } }, "×")));
+  }
+  host.append(ul, el("p", { className: "muted small" }, t("Kept only in this browser, never uploaded. The last {n} files are kept.", { n: RECENT_MAX })));
+}
+if (window.__ready) showRecent(); else window.addEventListener("epe-ready", showRecent, { once: true });
+
+// =====================================================================
+// Lines that had to switch to a similar font: remember them, mark them, offer to undo
+// =====================================================================
+function markFallback(p, run, target) {
+  const align = (target && target.align) || run.align || "left";
+  const x = target ? target.x : align === "right" ? run.bbox[2] : align === "center" ? (run.bbox[0] + run.bbox[2]) / 2 : run.bbox[0];
+  const y = target ? target.y : run.origin[1];
+  const l = fbMarks.get(p.i) || []; l.push({ x, y, align, font: run.fontName, size: run.size }); fbMarks.set(p.i, l);
+}
+function isFallbackRun(p, run) {
+  const l = fbMarks.get(p.i); if (!l) return false;
+  return l.some((m) => {
+    const x = m.align === "right" ? run.bbox[2] : m.align === "center" ? (run.bbox[0] + run.bbox[2]) / 2 : run.bbox[0];
+    return Math.abs(x - m.x) < m.size && Math.abs(run.origin[1] - m.y) < m.size * 0.5 && run.fontName !== m.font;
+  });
+}
+async function undoKeepFont(p, result) {
+  const s = sel; const pos = s && s.item ? { y: s.item.origin[1], x: s.item.bbox[0], x2: s.item.bbox[2] } : null;
+  await undoRedo("undo");
+  if (!result.retype || !pos) return;
+  await renderPage(p);
+  let best = null, bd = 1e9;
+  p.data.runs.forEach((r, k) => { const d = Math.abs(r.origin[1] - pos.y) * 3 + Math.min(Math.abs(r.bbox[0] - pos.x), Math.abs(r.bbox[2] - pos.x2)); if (d < bd) { bd = d; best = k; } });
+  if (best === null) return;
+  const run = p.data.runs[best], d = p.ov.querySelectorAll(".run")[best];
+  openRunEditor(p, run, d);
+  if (editing) { editing.box.textContent = result.text; focusEnd(editing.box); }
+  const miss = (result.notInFile || []).filter((c) => c.length === 1 && c !== " ");
+  toast(miss.length ? t("Back to the original font. Retype the line without {chars} to keep it.", { chars: miss.slice(0, 8).join(" ") }) : t("Back to the original font."), 6000);
+}
+
+// =====================================================================
+// Show which text can be edited
+// =====================================================================
+let flashT = 0;
+function flashRuns(ms = 2200) {
+  if (!ed) { toast(t("Open a PDF first.")); return; }
+  setMode("edit");
+  document.body.classList.add("flash");
+  clearTimeout(flashT); flashT = setTimeout(() => document.body.classList.remove("flash"), ms);
+}
+for (const b of document.querySelectorAll("#tShow,[data-show-editable]")) b.onclick = () => { flashRuns(2400); toast(t("Highlighted: every line you can click and edit.")); };
+
+// =====================================================================
+// Tab / Shift+Tab: next or previous line (reading order), across pages
+// =====================================================================
+function readingOrder(runs) {
+  return runs.map((r, k) => ({ r, k })).filter((o) => o.r.editable)
+    .sort((a, b) => (Math.abs(a.r.origin[1] - b.r.origin[1]) < Math.min(a.r.size, b.r.size) * 0.5 ? a.r.bbox[0] - b.r.bbox[0] : a.r.origin[1] - b.r.origin[1]));
+}
+async function gotoNextRun(p, run, dir) {
+  const y = run.origin[1], x = run.bbox[0], tol = run.size * 0.5;
+  let pi = p.i, first = true;
+  while (pages[pi]) {
+    const pg = pages[pi];
+    if (!pg.data || pg.dirty) await renderPage(pg);
+    let ord = readingOrder(pg.data.runs);
+    if (dir < 0) ord = ord.reverse();
+    const nx = ord.find((o) => !first || (dir > 0
+      ? (o.r.origin[1] > y + tol || (Math.abs(o.r.origin[1] - y) <= tol && o.r.bbox[0] > x + 1))
+      : (o.r.origin[1] < y - tol || (Math.abs(o.r.origin[1] - y) <= tol && o.r.bbox[0] < x - 1))));
+    if (nx) {
+      const d = pg.ov.querySelectorAll(".run")[nx.k];
+      d.scrollIntoView({ block: "nearest", inline: "nearest" });
+      openRunEditor(pg, nx.r, d);
+      return;
+    }
+    first = false; pi += dir;
+  }
+}
+
+// =====================================================================
+// Phones: tapping small text zooms in on it first
+// =====================================================================
+const phone = () => matchMedia("(max-width:700px)").matches;
+async function zoomToRun(p, run) {
+  const sc = $("#scroller");
+  const z = Math.min(3, Math.max(zoom, 16 / run.size));
+  setZoom(z);
+  sc.scrollTop = p.el.offsetTop + (run.bbox[1] - p.y0) * zoom - sc.clientHeight * 0.22;
+  sc.scrollLeft = p.el.offsetLeft + (run.bbox[0] - p.x0) * zoom - 16;
+  await renderPage(p);
+  let best = null, bd = 1e9;
+  p.data.runs.forEach((r, k) => { const d = Math.abs(r.origin[1] - run.origin[1]) * 3 + Math.abs(r.bbox[0] - run.bbox[0]); if (d < bd) { bd = d; best = k; } });
+  if (best !== null && bd < run.size * 2) openRunEditor(p, p.data.runs[best], p.ov.querySelectorAll(".run")[best]);
+}
+
+// =====================================================================
+// Ctrl + mouse wheel (and trackpad pinch) zooms around the pointer
+// =====================================================================
+(function wheelZoom() {
+  const sc = $("#scroller"), pagesEl = $("#pages");
+  let acc = null, tm = 0;
+  sc.addEventListener("wheel", (e) => {
+    if (!(e.ctrlKey || e.metaKey) || !pages.length) return;
+    e.preventDefault();
+    const r = sc.getBoundingClientRect();
+    if (!acc) { const mx = e.clientX - r.left, my = e.clientY - r.top; acc = { z0: zoom, s: 1, mx, my, cx: mx + sc.scrollLeft, cy: my + sc.scrollTop }; pagesEl.style.transformOrigin = `${acc.cx}px ${acc.cy}px`; }
+    acc.s = Math.max(0.5 / acc.z0, Math.min(3 / acc.z0, acc.s * Math.exp(-e.deltaY * 0.0015)));
+    pagesEl.style.transform = `scale(${acc.s})`;
+    clearTimeout(tm);
+    tm = setTimeout(() => {
+      const { z0, s, cx, cy, mx, my } = acc; acc = null;
+      pagesEl.style.transform = ""; pagesEl.style.transformOrigin = "";
+      if (Math.abs(s - 1) < 0.02) return;
+      setZoom(z0 * s);
+      const k = zoom / z0; sc.scrollLeft = cx * k - mx; sc.scrollTop = cy * k - my;
+    }, 140);
+  }, { passive: false });
+})();
+$("#zl").onclick = () => { if (ed) fitWidth(); };
+
+// =====================================================================
+// Right-click menu (mouse)
+// =====================================================================
+let lastPtr = "mouse";
+document.addEventListener("pointerdown", (e) => { lastPtr = e.pointerType; }, true);
+const cmenu = el("div", { id: "cmenu", role: "menu", hidden: true });
+document.body.append(cmenu);
+function closeMenu() { cmenu.hidden = true; }
+document.addEventListener("pointerdown", (e) => { if (!cmenu.hidden && !cmenu.contains(e.target)) closeMenu(); });
+window.addEventListener("blur", closeMenu);
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !cmenu.hidden) { e.stopPropagation(); closeMenu(); } }, true);
+$("#scroller").addEventListener("scroll", closeMenu, { passive: true });
+function openMenu(x, y, items) {
+  cmenu.textContent = "";
+  for (const it of items) {
+    if (it === "-") { cmenu.append(el("hr")); continue; }
+    const b = el("button", { type: "button", role: "menuitem", className: it.danger ? "danger" : "", onclick: () => { closeMenu(); it.fn(); } }, it.label);
+    if (it.key) b.append(el("kbd", {}, it.key));
+    cmenu.append(b);
+  }
+  cmenu.hidden = false;
+  const w = cmenu.offsetWidth, h = cmenu.offsetHeight;
+  cmenu.style.left = Math.min(x, innerWidth - w - 8) + "px"; cmenu.style.top = Math.min(y, innerHeight - h - 8) + "px";
+  cmenu.querySelector("button")?.focus();
+}
+$("#pages").addEventListener("contextmenu", (e) => {
+  if (lastPtr === "touch" || !ed || mode !== "edit") return;
+  const pgEl = e.target.closest(".page"); if (!pgEl) return;
+  const p = pages[+pgEl.dataset.i]; if (!p || !p.data) return;
+  e.preventDefault();
+  closeEditor(true);
+  const runEl0 = e.target.closest(".run"), imgEl = e.target.closest(".img,.tf:not(.tbf)"), boxEl = e.target.closest(".tbox,.tbf");
+  const pt = ptOf(p, e);
+  let items = [];
+  if (runEl0) {
+    const k = [...p.ov.querySelectorAll(".run")].indexOf(runEl0), run = p.data.runs[k];
+    if (!run || !run.editable) return;
+    select({ p, kind: "run", item: run }); runEl0.classList.add("sel");
+    items = [
+      { label: t("Edit text"), key: "Enter", fn: () => openRunEditor(p, run, runEl0) },
+      { label: t("Copy text"), fn: () => navigator.clipboard?.writeText(run.text).then(() => toast(t("Text copied."))) },
+      "-",
+      { label: t("Delete"), key: "Del", danger: true, fn: () => doOp(p, "Delete text", () => ed.deleteRun(p.i, run), t("Text removed.")) },
+    ];
+  } else if (imgEl) {
+    if (!(sel && sel.kind === "img")) { const img = p.data.images.find((im) => pt[0] >= im.bbox[0] && pt[0] <= im.bbox[2] && pt[1] >= im.bbox[1] && pt[1] <= im.bbox[3]); if (!img) return; select({ p, kind: "img", item: img }); }
+    const s = sel;
+    items = [
+      { label: t("Copy"), key: MOD + "C", fn: () => copyImage(s) },
+      { label: t("Duplicate"), key: MOD + "D", fn: () => { if (copyImage(s, true)) pasteImage(s.p.i); } },
+      { label: t("Replace image…"), fn: () => $("#insp input[type=file]")?.click() },
+      "-",
+      { label: t("Bring to front (above text)"), fn: () => transformSel(s.item.geom, "Bring to front", { layer: "front" }) },
+      { label: t("Send to back (behind text)"), fn: () => transformSel(s.item.geom, "Send to back", { layer: "back" }) },
+      "-",
+      { label: t("Delete"), key: "Del", danger: true, fn: () => doOp(s.p, "Delete image", () => ed.deleteImage(s.p.i, s.item), t("Image removed.")) },
+    ];
+  } else if (boxEl) {
+    const b = sel && sel.kind === "box" ? sel.item : p.data.boxes.find((x) => pt[0] >= x.bbox[0] - 2 && pt[0] <= x.bbox[2] + 2 && pt[1] >= x.bbox[1] - 2 && pt[1] <= x.bbox[3] + 2);
+    if (!b) return;
+    select({ p, kind: "box", item: b });
+    items = [
+      { label: t("Edit text"), fn: () => openBoxEditor(p, b) },
+      "-",
+      { label: t("Delete"), key: "Del", danger: true, fn: () => doOp(p, "Delete text box", () => ed.removeBox(p.i, b.id), t("Text box removed.")) },
+    ];
+  } else {
+    select(null);
+    items = [
+      { label: t("Add text here"), key: "T", fn: () => { setMode("addtext"); newTextBox(p, [pt[0], pt[1], pt[0], pt[1]], true); } },
+      ...(clip ? [{ label: t("Paste image here"), key: MOD + "V", fn: () => pasteImage(p.i) }] : []),
+      "-",
+      { label: t("+ Page after"), fn: () => addPageAfter(p.i) },
+      ...(pages.length > 1 ? [{ label: t("Delete page"), danger: true, fn: () => removePage(p.i) }] : []),
+    ];
+  }
+  openMenu(e.clientX, e.clientY, items);
+});
+
+// =====================================================================
+// Download: choose the file name first
+// =====================================================================
+function outName() { return fileName.replace(/\.pdf$/i, "") + "-edited.pdf"; }
+function askFileName(then) {
+  let pop = $("#namepop");
+  if (pop) pop.remove();
+  const inp = el("input", { type: "text", value: outName().replace(/\.pdf$/i, ""), spellcheck: false, "aria-label": t("File name") });
+  const go = () => {
+    let n = inp.value.trim().replace(/[\\/:*?"<>|]+/g, "-") || "document";
+    pop.remove();
+    then(n + ".pdf");
+  };
+  pop = el("form", { id: "namepop", onsubmit: (e) => { e.preventDefault(); go(); } },
+    el("label", {}, el("span", {}, t("File name")), el("div", { className: "nrow" }, inp, el("span", { className: "muted" }, ".pdf"))),
+    el("div", { className: "nb" }, el("button", { type: "button", onclick: () => pop.remove() }, t("Cancel")), el("button", { type: "submit", className: "primary" }, t("Download"))));
+  pop.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); pop.remove(); } e.stopPropagation(); });
+  document.body.append(pop);
+  if (!phone()) { const r = $("#dl").getBoundingClientRect(); pop.style.top = r.bottom + 8 + "px"; pop.style.right = Math.max(8, innerWidth - r.right) + "px"; }
+  inp.focus(); inp.select();
+  setTimeout(() => document.addEventListener("pointerdown", function off(e) { if (!pop.isConnected) { document.removeEventListener("pointerdown", off); return; } if (!pop.contains(e.target)) { pop.remove(); document.removeEventListener("pointerdown", off); } }), 0);
+}
+
+// =====================================================================
+// Help (?) and a 3-step tour the first time a PDF is opened
+// =====================================================================
+const helpDlg = $("#help");
+$("#tHelp").onclick = () => { helpDlg.showModal(); };
+helpDlg.addEventListener("click", (e) => { if (e.target === helpDlg) helpDlg.close(); });
+$("#helpTour").onclick = () => { helpDlg.close(); if (ed) startTour(true); else toast(t("Open a PDF first.")); };
+document.querySelectorAll("[data-open-help]").forEach((b) => (b.onclick = () => helpDlg.showModal()));
+let tourOn = false;
+function startTour(force) {
+  try { if (!force && localStorage.getItem("epe-tour")) return; } catch (_) { return; }
+  if (tourOn || !ed || !pages.length) return;
+  const first = () => { const d = [...document.querySelectorAll(".run:not(.ro)")].find((x) => { const r = x.getBoundingClientRect(); return r.top > 60 && r.bottom < innerHeight - 160 && r.width > 20; }); return d; };
+  const vis = (...ids) => ids.map((s) => $(s)).find((x) => x && x.offsetParent !== null && x.getBoundingClientRect().width);
+  const steps = [
+    { el: first, text: t("Click any line to retype it. The font, size and colour stay the same.") },
+    { el: () => vis("#mbar [data-for=tText]", "#tText"), text: t("Add new text, images or your signature from here.") },
+    { el: () => vis("#mbar [data-for=dl]", "#dl"), text: t("When you're done, download the edited PDF. Your file never leaves this browser.") },
+  ];
+  let i = 0; tourOn = true;
+  const bub = el("div", { id: "tour", role: "dialog", "aria-live": "polite" });
+  const ring = el("div", { id: "tourRing" });
+  document.body.append(ring, bub);
+  const end = () => { tourOn = false; bub.remove(); ring.remove(); removeEventListener("resize", show); try { localStorage.setItem("epe-tour", "1"); } catch (_) {} };
+  function show() {
+    const s = steps[i], target = s.el();
+    if (!target) { if (++i < steps.length) return show(); return end(); }
+    const r = target.getBoundingClientRect();
+    Object.assign(ring.style, { left: r.left - 4 + "px", top: r.top - 4 + "px", width: r.width + 8 + "px", height: r.height + 8 + "px" });
+    bub.textContent = "";
+    bub.append(el("p", {}, s.text), el("div", { className: "tb2" },
+      el("span", { className: "muted" }, `${i + 1} / ${steps.length}`),
+      el("button", { type: "button", onclick: end }, t("Skip")),
+      el("button", { type: "button", className: "primary", onclick: () => { if (++i < steps.length) show(); else end(); } }, i < steps.length - 1 ? t("Next") : t("Got it"))));
+    const bw = Math.min(300, innerWidth - 24), bh = bub.offsetHeight || 110;
+    let top = r.bottom + 12; if (top + bh > innerHeight - 8) top = Math.max(8, r.top - bh - 12);
+    bub.style.width = bw + "px"; bub.style.top = top + "px";
+    bub.style.left = Math.max(12, Math.min(innerWidth - bw - 12, r.left + r.width / 2 - bw / 2)) + "px";
+    bub.querySelector(".primary").focus();
+  }
+  addEventListener("resize", show);
+  show();
+}
