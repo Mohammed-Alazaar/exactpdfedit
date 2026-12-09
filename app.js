@@ -253,6 +253,7 @@ function drawOverlay(p) {
     place(d, p, [run.bbox[0] - 1, run.bbox[1] - 1, run.bbox[2] + 1, run.bbox[3] + 1]);
     d.dataset.t = run.text;
     d.title = run.editable ? `${run.fontLabel}, ${round(run.size)} pt` : t("Rotated text can't be edited yet");
+    if (hitList.length && hitList.some((h) => h.page === p.i && h.run.bbox[0] === run.bbox[0] && h.run.origin[1] === run.origin[1])) d.classList.add("hit");
     if (isFallbackRun(p, run)) { d.classList.add("fbk"); d.title = t("Uses a similar font: the original font doesn't have every letter of this line") + " · " + d.title; }
     bindRunPointer(p, run, d);
     p.ov.append(d);
@@ -1320,6 +1321,7 @@ window.addEventListener("keydown", (e) => {
   if (editing || typingField(document.activeElement)) return;
   if (mod && k === "z") { e.preventDefault(); undoRedo(e.shiftKey ? "redo" : "undo"); }
   else if (mod && k === "y" && !isMac) { e.preventDefault(); undoRedo("redo"); }
+  else if (mod && k === "f" && ed) { e.preventDefault(); TOOLS.openTools("find"); }
   else if (mod && k === "a" && ed) { e.preventDefault(); const p = pages[currentPage()]; if (p && p.data) marqueeSelect(p, [p.x0, p.y0, p.x0 + p.w, p.y0 + p.h], false); }
   else if (mod && k === "c" && !e.shiftKey && sel && sel.kind === "img") { e.preventDefault(); copyImage(); }
   else if (mod && k === "v" && !e.shiftKey && clip && ed) { e.preventDefault(); pasteImage(); }
@@ -1994,3 +1996,104 @@ function jumpTo(h) {
   const f = el("div", { className: "jumpflash" }); place(f, p, [h.bbox[0] - 3, h.bbox[1] - 3, h.bbox[2] + 3, h.bbox[3] + 3]); p.ov.append(f);
   setTimeout(() => f.remove(), 1600);
 }
+
+
+// =====================================================================
+// Tools panel (tools.js): page tools, find and replace, numbers, watermark, stamps
+// =====================================================================
+import { installTools } from "./tools.js";
+let hitList = [];
+function textImage(text, color, px) {
+  const c = document.createElement("canvas"), x = c.getContext("2d");
+  const font = `700 ${px}px "IBM Plex Sans", "Noto Sans Arabic", "Noto Naskh Arabic", Arial, sans-serif`;
+  x.font = font; const w = Math.ceil(x.measureText(text).width) + px * 0.4;
+  c.width = Math.max(1, w); c.height = Math.ceil(px * 1.45);
+  x.font = font; x.fillStyle = color; x.textBaseline = "middle"; x.direction = /[֐-ࣿ]/.test(text) ? "rtl" : "ltr";
+  x.textAlign = "center"; x.fillText(text, c.width / 2, c.height / 2);
+  return c;
+}
+function stampImage(word, color, date) {
+  const k = 3, c = document.createElement("canvas"), x = c.getContext("2d");
+  const f1 = `800 ${30 * k}px "IBM Plex Sans", "Noto Sans Arabic", Arial, sans-serif`, f2 = `600 ${13 * k}px "IBM Plex Sans", "Noto Sans Arabic", Arial, sans-serif`;
+  x.font = f1; const w1 = x.measureText(word).width; x.font = f2; const w2 = date ? x.measureText(date).width : 0;
+  const pad = 18 * k, W = Math.ceil(Math.max(w1, w2) + pad * 2), H = Math.ceil((date ? 70 : 52) * k);
+  c.width = W; c.height = H;
+  const rr = (o, lw) => { x.lineWidth = lw; x.beginPath(); x.roundRect(o, o, W - 2 * o, H - 2 * o, 8 * k); x.stroke(); };
+  x.strokeStyle = color; x.fillStyle = color; x.globalAlpha = 0.92;
+  rr(3 * k, 4 * k); rr(8.5 * k, 1.5 * k);
+  x.textAlign = "center"; x.textBaseline = "middle"; x.direction = /[֐-ࣿ]/.test(word) ? "rtl" : "ltr";
+  x.font = f1; x.fillText(word, W / 2, date ? H * 0.4 : H / 2);
+  if (date) { x.font = f2; x.direction = "ltr"; x.fillText(date, W / 2, H * 0.74); }
+  return c;
+}
+function showHits(h) {
+  hitList = h;
+  for (const p of pages) if (p.rendered && p.data) drawOverlay(p);
+  if (h.length) jumpToHit(h[0]);
+}
+function jumpToHit(h) {
+  const p = pages[h.page]; if (!p) return;
+  const sc = $("#scroller");
+  sc.scrollTo({ top: p.el.offsetTop + (h.run.bbox[1] - p.y0) * zoom - sc.clientHeight / 3, behavior: "smooth" });
+  setTimeout(() => { if (!p.data) return; const f = el("div", { className: "jumpflash" }); place(f, p, [h.run.bbox[0] - 3, h.run.bbox[1] - 3, h.run.bbox[2] + 3, h.run.bbox[3] + 3]); p.ov.append(f); setTimeout(() => f.remove(), 1600); }, 350);
+}
+function findRuns(rx) {
+  const out = [];
+  for (let i = 0; i < ed.pageCount(); i++) {
+    const data = pages[i] && pages[i].data && !pages[i].dirty ? pages[i].data : ed.extract(i);
+    for (const run of data.runs) {
+      if (!run.editable) continue;
+      rx.lastIndex = 0;
+      const m = run.text.match(rx);
+      if (m) out.push({ page: i, run, count: m.length });
+    }
+  }
+  return out;
+}
+async function replaceInRuns(hits, rx, repl) {
+  if (!hits.length || !rx || busy) return false;
+  const texts = hits.map((h) => h.run.text.replace(rx, repl));
+  if (needsComplex(texts.join("")) || hits.some((h) => h.run.rtl)) { try { await ensureComplex(texts.join("")); } catch (e) { toast(t("Couldn't load the fonts for this language: {err}", { err: e.message || e })); return false; } }
+  closeEditor(false); select(null);
+  busy = true;
+  let fb = 0, n = 0;
+  try {
+    try { ed.doc.beginOperation("Find and replace"); } catch (_) {}
+    hits.forEach((h, k) => {
+      let r;
+      try { r = ed.restyleRun(h.page, h.run, { text: texts[k] }); } catch (e1) { r = ed.restyleRun(h.page, h.run, { text: texts[k], forceFallback: true }); }
+      if (r && r.mode === "fallback") fb++;
+      n += h.count;
+    });
+    try { ed.doc.endOperation(); } catch (_) {}
+    ed.afterOp();
+  } catch (e) {
+    try { ed.doc.abandonOperation(); } catch (_) {}
+    ed.abandonOp(); busy = false; console.error(e);
+    toast(t("That edit failed: {err}", { err: e.message || e })); return false;
+  }
+  busy = false;
+  ed.fontInfoCache.clear(); markDirty(); hitList = [];
+  histPush({ label: "Find and replace", page: hits[0].page, bbox: null, detail: repl, n: 0 });
+  const pg = [...new Set(hits.map((h) => h.page))];
+  for (const i of pg) if (pages[i]) pages[i].dirty = true;
+  for (const i of pg) if (pages[i] && isNear(pages[i])) await renderPage(pages[i]);
+  updateUndo();
+  toast(t("Replaced {n} in {l} line(s).", { n, l: hits.length }) + (fb ? " " + t("{n} line(s) now use a similar font because the file's font lacks some letters.", { n: fb }) : ""), 6000);
+  return true;
+}
+const TOOLS = installTools({
+  t, toast, el, $,
+  ed: () => ed, fileName: () => fileName, currentPage: () => (pages.length ? currentPage() : 0),
+  pageOp: (label, fn, msg, scrollTo) => pageOp(label, fn, msg, scrollTo),
+  organize: (order) => ed.organize(order), extractPages: (list) => ed.extractPages(list),
+  mergeFrom: (bytes, at) => ed.mergeFrom(bytes, at),
+  addPageNumbers: (list, o) => ed.addPageNumbers(list, o),
+  addWatermark: (list, png, ratio, o) => ed.addWatermark(list, png, ratio, o),
+  ensureText: (s) => (needsComplex(s) ? ensureComplex(s) : Promise.resolve(true)),
+  textImage, stampImage, startImage,
+  findRuns, showHits, jumpToHit, replaceInRuns, clearHits: () => { if (hitList.length) showHits([]); },
+  selectedText: () => (sel && sel.kind === "run" ? sel.item.text : ""),
+});
+EPE.tools = TOOLS;
+$("#tTools").onclick = () => TOOLS.openTools();
