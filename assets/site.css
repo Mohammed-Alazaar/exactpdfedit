@@ -383,3 +383,4 @@ footer a{overflow-wrap:anywhere}
 .art-head{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;margin:0 0 18px}
 .art-lang{display:flex;align-items:center;gap:8px;font-weight:600}
 .art-lang select{min-height:40px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--bar);color:var(--ink);font:inherit;font-weight:500}
+.atable .num-c{width:1%;white-space:nowrap;color:var(--mute);font-variant-numeric:tabular-nums;text-align:center}

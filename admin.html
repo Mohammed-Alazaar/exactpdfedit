@@ -116,8 +116,8 @@ async function posts(pane) {
     ? `<a class="lp ${p.status === "published" ? "pub" : "draft"}" href="?article=${encodeURIComponent(slug)}&lang=${l}#posts" title="${LANGS[l]}: ${p.status === "published" ? "Published" : "Draft"}">${l.toUpperCase()} <small>${p.status === "published" ? "Published" : "Draft"}</small></a>`
     : `<a class="lp none" href="?article=${encodeURIComponent(slug)}&lang=${l}#posts" title="${LANGS[l]}: not written yet. Click to write it.">${l.toUpperCase()} <small>+ Add</small></a>`;
   pane.innerHTML = `<div class="toolbar"><button class="btn primary" id="new">New post</button><span class="muted">${rows.length} article${rows.length === 1 ? "" : "s"}. Each article has one version per language.</span></div>
-    ${rows.length ? `<table class="atable stack arts"><thead><tr><th>Article</th><th>Languages</th><th>Updated</th><th></th></tr></thead><tbody>${rows.map((r) => `
-      <tr><td data-l="Article"><a href="?article=${encodeURIComponent(r.slug)}&lang=en#posts" style="color:var(--ink)"><b>${esc(r.main.title)}</b></a><div class="muted" style="font-size:13px" dir="ltr">/blog/${esc(r.slug)}</div></td>
+    ${rows.length ? `<table class="atable stack arts"><thead><tr><th class="num-c">#</th><th>Article</th><th>Languages</th><th>Updated</th><th></th></tr></thead><tbody>${rows.map((r, i) => `
+      <tr><td data-l="#" class="num-c">${i + 1}</td><td data-l="Article"><a href="?article=${encodeURIComponent(r.slug)}&lang=en#posts" style="color:var(--ink)"><b>${esc(r.main.title)}</b></a><div class="muted" style="font-size:13px" dir="ltr">/blog/${esc(r.slug)}</div></td>
       <td data-l="Languages"><div class="lps">${Object.keys(LANGS).map((l) => pill(r.slug, l, r.v[l])).join("")}</div></td>
       <td data-l="Updated">${fmtDate(r.updated)}</td>
       <td data-l="" style="text-align:end;white-space:nowrap"><a class="btn sm primary" href="?article=${encodeURIComponent(r.slug)}&lang=en#posts">Edit</a> ${r.main.status === "published" ? `<a class="btn sm" href="/${r.main.lang === "en" ? "" : r.main.lang + "/"}blog/${esc(r.slug)}" target="_blank" rel="noopener">View</a>` : ""}</td></tr>`).join("")}</tbody></table>`
