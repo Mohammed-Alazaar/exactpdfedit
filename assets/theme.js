@@ -30,8 +30,10 @@
   var KEY = "epe-lang", d0 = document.documentElement;
   document.addEventListener("click", function (e) {
     var a = e.target.closest && e.target.closest("a[hreflang]");
-    if (a && /^(en|ar|tr|de|es)$/.test(a.getAttribute("hreflang"))) { try { localStorage.setItem(KEY, a.getAttribute("hreflang")); } catch (err) {} }
+    if (a && /^(en|ar|tr|de|es)$/.test(a.getAttribute("hreflang"))) { try { localStorage.setItem(KEY, a.getAttribute("hreflang")); localStorage.setItem("epe-ui", a.getAttribute("hreflang")); } catch (err) {} }
   }, true);
+  // The editor, account and My files pages follow the language of the last site page seen (assets/i18n.js).
+  if (!/^\/(editor|account|files|admin)/.test(location.pathname)) { var ul = (d0.lang || "").slice(0, 2); if (/^(en|ar|tr|de|es)$/.test(ul)) { try { localStorage.setItem("epe-ui", ul); } catch (e) {} } }
   if (location.pathname !== "/" || location.search || location.hash) {
     // Arriving on another page (for example from search) counts as choosing that page's language.
     var pl = (d0.lang || "").slice(0, 2);

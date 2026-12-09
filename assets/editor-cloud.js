@@ -1,6 +1,6 @@
 // Editor features that use an account: Sign (signature pad + saved signatures),
 // Save to my files, and opening a saved file with editor.html?doc=<id>.
-import { sb, onUser, user, mountAccount, authForm, niceError, esc, listSignatures, saveSignature, saveDocument, loadDocument } from "./auth.js";
+import { sb, onUser, user, mountAccount, authForm, niceError, esc, T, listSignatures, saveSignature, saveDocument, loadDocument } from "./auth.js";
 
 const $ = (s, r = document) => r.querySelector(s);
 const EPE = (window.EPE = window.EPE || { docId: null });
@@ -13,7 +13,7 @@ function dialog(title, bodyHtml) {
   const d = document.createElement("dialog");
   d.className = "dlg";
   d.setAttribute("data-clarity-mask", "True");
-  d.innerHTML = `<div class="dlg-h"><h2>${esc(title)}</h2><button class="dlg-x" aria-label="Close">×</button></div><div class="dlg-b">${bodyHtml}</div>`;
+  d.innerHTML = `<div class="dlg-h"><h2>${esc(title)}</h2><button class="dlg-x" aria-label="${T("Close")}">×</button></div><div class="dlg-b">${bodyHtml}</div>`;
   document.body.append(d);
   d.querySelector(".dlg-x").onclick = () => d.close();
   d.addEventListener("close", () => d.remove());
@@ -24,8 +24,8 @@ function dialog(title, bodyHtml) {
 // Ask the person to sign in without leaving the editor (their edits stay). Resolves with the user or null.
 function askSignIn(reason) {
   return new Promise((resolve) => {
-    if (!sb) { toast("Accounts aren't available here. Use exactpdfedit.com."); resolve(null); return; }
-    const d = dialog("Sign in to continue", `<p class="muted" style="margin:0 0 14px">${esc(reason)} Your edits stay open while you sign in.</p><div class="af-wrap"></div>`);
+    if (!sb) { toast(T("Accounts aren't available here. Use exactpdfedit.com.")); resolve(null); return; }
+    const d = dialog(T("Sign in to continue"), `<p class="muted" style="margin:0 0 14px">${esc(reason)} ${esc(T("Your edits stay open while you sign in."))}</p><div class="af-wrap"></div>`);
     let done = null;
     authForm($(".af-wrap", d), { onDone: (u) => { done = u; d.close(); } });
     d.addEventListener("close", () => resolve(done));
@@ -41,16 +41,16 @@ syncSave();
 let saving = false;
 saveBtn.onclick = async () => {
   if (saving || !EPE.hasDoc()) return;
-  if (!user() && !(await askSignIn("Saving keeps this PDF in your free account so you can open it again later."))) return;
+  if (!user() && !(await askSignIn(T("Saving keeps this PDF in your free account so you can open it again later.")))) return;
   saving = true; saveBtn.disabled = true;
-  const label = saveBtn.querySelector(".olbl") && getComputedStyle(saveBtn.querySelector(".olbl")).display !== "none" ? saveBtn.querySelector(".olbl") : saveBtn.querySelector(".lbl"); const was = label.textContent; label.textContent = "Saving…";
+  const label = saveBtn.querySelector(".olbl") && getComputedStyle(saveBtn.querySelector(".olbl")).display !== "none" ? saveBtn.querySelector(".olbl") : saveBtn.querySelector(".lbl"); const was = label.textContent; label.textContent = T("Saving…");
   try {
     const bytes = EPE.buildBytes();
     const row = await saveDocument(bytes, { id: EPE.docId, name: EPE.fileName(), pages: EPE.pageCount() });
     EPE.docId = row.id;
     const u = new URL(location.href); u.searchParams.set("doc", row.id); u.hash = ""; history.replaceState(null, "", u);
-    toast(`Saved to My files: ${row.name}`);
-  } catch (e) { toast("Couldn't save: " + niceError(e)); }
+    toast(T("Saved to My files: {name}", { name: row.name }));
+  } catch (e) { toast(T("Couldn't save: {err}", { err: niceError(e) })); }
   finally { saving = false; label.textContent = was; syncSave(); }
 };
 
@@ -65,12 +65,12 @@ function suggestAccount(kind) {
   } catch { return; }
   if (document.querySelector(".nudge-card")) return;
   const c = document.createElement("div");
-  c.className = "nudge-card"; c.setAttribute("role", "dialog"); c.setAttribute("aria-label", "Keep your files");
-  c.innerHTML = `<button class="nc-x" type="button" aria-label="Close">×</button>
-    <h3>${kind === "download" ? "Downloaded. Want to keep a copy?" : "Keep your PDFs safe"}</h3>
-    <p>Create a free account to save your PDFs and signatures, and come back to them any time from any device.</p>
-    <div class="nc-b"><button class="primary nc-go" type="button">Create free account</button><button class="nc-later" type="button">Not now</button></div>
-    <button class="nc-off" type="button">Don't show this again</button>`;
+  c.className = "nudge-card"; c.setAttribute("role", "dialog"); c.setAttribute("aria-label", T("Keep your files"));
+  c.innerHTML = `<button class="nc-x" type="button" aria-label="${T("Close")}">×</button>
+    <h3>${esc(T(kind === "download" ? "Downloaded. Want to keep a copy?" : "Keep your PDFs safe"))}</h3>
+    <p>${esc(T("Create a free account to save your PDFs and signatures, and come back to them any time from any device."))}</p>
+    <div class="nc-b"><button class="primary nc-go" type="button">${esc(T("Create free account"))}</button><button class="nc-later" type="button">${esc(T("Not now"))}</button></div>
+    <button class="nc-off" type="button">${esc(T("Don't show this again"))}</button>`;
   const close = () => { c.classList.remove("on"); setTimeout(() => c.remove(), 200); };
   c.querySelector(".nc-x").onclick = close;
   c.querySelector(".nc-later").onclick = c.querySelector(".nc-x").onclick;
@@ -78,14 +78,14 @@ function suggestAccount(kind) {
   c.querySelector(".nc-go").onclick = async () => {
     close();
     const u = await askSignUp();
-    if (u && EPE.hasDoc()) { toast("Account ready. Saving this PDF to My files…"); saveBtn.click(); }
+    if (u && EPE.hasDoc()) { toast(T("Account ready. Saving this PDF to My files…")); saveBtn.click(); }
   };
   document.body.append(c);
   requestAnimationFrame(() => c.classList.add("on"));
 }
 function askSignUp() {
   return new Promise((resolve) => {
-    const d = dialog("Create your free account", `<p class="muted" style="margin:0 0 14px">Your edits stay open while you sign up.</p><div class="af-wrap"></div>`);
+    const d = dialog(T("Create your free account"), `<p class="muted" style="margin:0 0 14px">${esc(T("Your edits stay open while you sign up."))}</p><div class="af-wrap"></div>`);
     let done = null;
     authForm($(".af-wrap", d), { startWith: "signup", confirmNext: "/files", onDone: (u) => { done = u; d.close(); } });
     d.addEventListener("close", () => resolve(done));
@@ -100,14 +100,14 @@ async function openFromUrl() {
   if (!id || !sb) return;
   const go = async () => {
     try {
-      toast("Opening your saved file…");
+      toast(T("Opening your saved file…"));
       const { row, bytes } = await loadDocument(id);
       await EPE.openBytes(bytes, row.name, row.id);
-    } catch (e) { toast("Couldn't open the saved file: " + niceError(e)); }
+    } catch (e) { toast(T("Couldn't open the saved file: {err}", { err: niceError(e) })); }
   };
   const { data } = await sb.auth.getSession();
   if (data.session) { go(); return; }
-  if (await askSignIn("This file is saved in an account.")) go();
+  if (await askSignIn(T("This file is saved in an account."))) go();
 }
 if (window.__ready) openFromUrl(); else window.addEventListener("epe-ready", openFromUrl, { once: true });
 
@@ -116,25 +116,25 @@ const SIG_FONTS = [["Caveat", 600], ["Dancing Script", 600], ["Great Vibes", 400
 const INKS = ["#1b1c1e", "#1a3fa8", "#b3261e"];
 
 $("#tSign").onclick = () => {
-  if (!EPE.hasDoc || !EPE.hasDoc()) { toast("Open a PDF first, then add your signature."); return; }
+  if (!EPE.hasDoc || !EPE.hasDoc()) { toast(T("Open a PDF first, then add your signature.")); return; }
   openSignDialog();
 };
 
 function openSignDialog() {
-  const d = dialog("Add your signature", `
+  const d = dialog(T("Add your signature"), `
     <div class="saved-area"></div>
     <div class="sig-tabs" role="tablist">
-      <button role="tab" data-t="draw" aria-selected="true">Draw</button>
-      <button role="tab" data-t="type" aria-selected="false">Type</button>
-      <button role="tab" data-t="upload" aria-selected="false">Upload</button>
+      <button role="tab" data-t="draw" aria-selected="true">${T("Draw")}</button>
+      <button role="tab" data-t="type" aria-selected="false">${T("Type")}</button>
+      <button role="tab" data-t="upload" aria-selected="false">${T("Upload")}</button>
     </div>
     <div class="sig-body"></div>
-    <div class="sig-tools ink-row"><span>Ink</span>${INKS.map((c, i) => `<button class="ink" style="background:${c}" data-ink="${c}" aria-label="Ink ${["black", "blue", "red"][i]}" aria-pressed="${i === 0}"></button>`).join("")}</div>
+    <div class="sig-tools ink-row"><span>${T("Ink")}</span>${INKS.map((c, i) => `<button class="ink" style="background:${c}" data-ink="${c}" aria-label="${T(["Black ink", "Blue ink", "Red ink"][i])}" aria-pressed="${i === 0}"></button>`).join("")}</div>
     <div class="dlg-foot">
-      <label class="chk save-chk"><input type="checkbox" checked> Save to my account</label>
+      <label class="chk save-chk"><input type="checkbox" checked> ${T("Save to my account")}</label>
       <span class="grow"></span>
-      <button class="btn-cancel">Cancel</button>
-      <button class="primary sig-use">Place signature</button>
+      <button class="btn-cancel">${T("Cancel")}</button>
+      <button class="primary sig-use">${T("Place signature")}</button>
     </div>`);
   let tab = "draw", ink = INKS[0], typed = "", font = SIG_FONTS[0][0], upImg = null, pad = null;
   const body = $(".sig-body", d);
@@ -145,7 +145,7 @@ function openSignDialog() {
   }));
   const chk = $(".save-chk input", d);
   const signedIn = () => !!user();
-  const updChk = () => { $(".save-chk", d).lastChild.textContent = signedIn() ? " Save to my account" : " Save for next time (sign in)"; chk.checked = signedIn(); };
+  const updChk = () => { $(".save-chk", d).lastChild.textContent = " " + T(signedIn() ? "Save to my account" : "Save for next time (sign in)"); chk.checked = signedIn(); };
   updChk();
 
   // saved signatures
@@ -155,12 +155,12 @@ function openSignDialog() {
     try {
       const list = await listSignatures();
       if (!list.length) return;
-      savedArea.innerHTML = `<p class="sig-sec">Your saved signatures</p><div class="sig-saved">${list.map((s, i) => `<button class="s" data-i="${i}" title="Use this signature"><img alt="${esc(s.label)}" src="${esc(s.url)}"></button>`).join("")}</div>`;
+      savedArea.innerHTML = `<p class="sig-sec">${T("Your saved signatures")}</p><div class="sig-saved">${list.map((s, i) => `<button class="s" data-i="${i}" title="${T("Use this signature")}"><img alt="${esc(s.label)}" src="${esc(s.url)}"></button>`).join("")}</div>`;
       savedArea.querySelectorAll(".s").forEach((b) => (b.onclick = async () => {
         try {
           const blob = await (await fetch(list[+b.dataset.i].url)).blob();
           d.close(); place(blob);
-        } catch (e) { toast("Couldn't load that signature: " + niceError(e)); }
+        } catch (e) { toast(T("Couldn't load that signature: {err}", { err: niceError(e) })); }
       }));
     } catch (e) { /* tables may not exist yet; drawing still works */ console.warn(e); }
   })();
@@ -170,37 +170,37 @@ function openSignDialog() {
     $(".ink-row", d).style.display = tab === "upload" ? "none" : "";
     pad = null;
     if (tab === "draw") {
-      body.innerHTML = `<div class="sig-pad"><div class="base"></div><div class="hint">Sign above the line with your mouse, finger or pen</div><canvas></canvas></div><div class="sig-tools"><button class="clear">Clear</button></div>`;
+      body.innerHTML = `<div class="sig-pad"><div class="base"></div><div class="hint">${T("Sign above the line with your mouse, finger or pen")}</div><canvas></canvas></div><div class="sig-tools"><button class="clear">${T("Clear")}</button></div>`;
       pad = makePad($("canvas", body), ink, () => { $(".hint", body).style.display = "none"; });
       $(".clear", body).onclick = () => { pad.clear(); $(".hint", body).style.display = ""; };
     } else if (tab === "type") {
-      body.innerHTML = `<div class="sig-type"><label class="sr">Your name <input class="tname" maxlength="40" placeholder="Type your name" value="${esc(typed)}"></label><div class="sig-fonts">${SIG_FONTS.map(([f]) => `<button data-f="${esc(f)}" aria-pressed="${f === font}" style="font-family:'${f}',cursive;color:${ink}">${esc(typed || "Your name")}</button>`).join("")}</div></div>`;
+      body.innerHTML = `<div class="sig-type"><label class="sr">${T("Your name")} <input class="tname" maxlength="40" placeholder="${esc(T("Type your name"))}" value="${esc(typed)}"></label><div class="sig-fonts">${SIG_FONTS.map(([f]) => `<button data-f="${esc(f)}" aria-pressed="${f === font}" style="font-family:'${f}',cursive;color:${ink}">${esc(typed || "Your name")}</button>`).join("")}</div></div>`;
       const inp = $(".tname", body);
       inp.oninput = () => { typed = inp.value; drawType(); };
       body.querySelectorAll("[data-f]").forEach((b) => (b.onclick = () => { font = b.dataset.f; drawType(); }));
       setTimeout(() => inp.focus(), 30);
     } else {
-      body.innerHTML = `<label class="sig-up"><input type="file" accept="image/png,image/jpeg" hidden><span class="prev">${upImg ? "" : "Choose a photo or scan of your signature (PNG or JPG).<br>A white background is made transparent."}</span></label>`;
-      if (upImg) $(".prev", body).innerHTML = `<img alt="Your signature" src="${upImg.src}">`;
+      body.innerHTML = `<label class="sig-up"><input type="file" accept="image/png,image/jpeg" hidden><span class="prev">${upImg ? "" : esc(T("Choose a photo or scan of your signature (PNG or JPG).")) + "<br>" + esc(T("A white background is made transparent."))}</span></label>`;
+      if (upImg) $(".prev", body).innerHTML = `<img alt="${T("Your signature")}" src="${upImg.src}">`;
       $("input", body).onchange = async (e) => {
         const f = e.target.files[0]; if (!f) return;
         const img = new Image(); img.src = URL.createObjectURL(f);
-        try { await img.decode(); upImg = img; $(".prev", body).innerHTML = `<img alt="Your signature" src="${img.src}">`; }
-        catch { toast("That image couldn't be read."); }
+        try { await img.decode(); upImg = img; $(".prev", body).innerHTML = `<img alt="${T("Your signature")}" src="${img.src}">`; }
+        catch { toast(T("That image couldn't be read.")); }
       };
     }
   };
   function drawType() {
-    body.querySelectorAll("[data-f]").forEach((b) => { b.textContent = typed || "Your name"; b.style.color = ink; b.setAttribute("aria-pressed", String(b.dataset.f === font)); });
+    body.querySelectorAll("[data-f]").forEach((b) => { b.textContent = typed || T("Your name"); b.style.color = ink; b.setAttribute("aria-pressed", String(b.dataset.f === font)); });
   }
   d.querySelectorAll("[data-t]").forEach((b) => (b.onclick = () => { tab = b.dataset.t; show(); }));
   show();
 
   $(".sig-use", d).onclick = async () => {
     let canvas;
-    if (tab === "draw") { if (!pad || pad.empty()) { toast("Draw your signature first."); return; } canvas = pad.canvas; }
+    if (tab === "draw") { if (!pad || pad.empty()) { toast(T("Draw your signature first.")); return; } canvas = pad.canvas; }
     else if (tab === "type") {
-      if (!typed.trim()) { toast("Type your name first."); return; }
+      if (!typed.trim()) { toast(T("Type your name first.")); return; }
       const w = SIG_FONTS.find((f) => f[0] === font)[1];
       try { await document.fonts.load(`${w} 96px "${font}"`, typed); } catch {}
       canvas = document.createElement("canvas"); canvas.width = 1400; canvas.height = 300;
@@ -209,7 +209,7 @@ function openSignDialog() {
       while (c.measureText(typed).width > 1320 && size > 40) { size -= 6; c.font = `${w} ${size}px "${font}", cursive`; }
       c.fillText(typed, 40, 150);
     } else {
-      if (!upImg) { toast("Choose an image of your signature first."); return; }
+      if (!upImg) { toast(T("Choose an image of your signature first.")); return; }
       canvas = document.createElement("canvas");
       const k = Math.min(1, 1400 / upImg.naturalWidth);
       canvas.width = Math.round(upImg.naturalWidth * k); canvas.height = Math.round(upImg.naturalHeight * k);
@@ -217,15 +217,15 @@ function openSignDialog() {
       whiteToClear(canvas);
     }
     const blob = await trimToBlob(canvas);
-    if (!blob) { toast("The signature looks empty. Try again."); return; }
+    if (!blob) { toast(T("The signature looks empty. Try again.")); return; }
     const wantSave = chk.checked;
     d.close();
     if (wantSave) {
       (async () => {
-        if (!user() && !(await askSignIn("Saving your signature lets you reuse it on any PDF."))) { place(blob); return; }
+        if (!user() && !(await askSignIn(T("Saving your signature lets you reuse it on any PDF.")))) { place(blob); return; }
         place(blob);
-        try { await saveSignature(blob, { kind: tab, label: tab === "type" ? typed.slice(0, 80) : "Signature" }); toast("Signature saved to your account. Now drag a box where it goes."); }
-        catch (e) { toast("Signature placed, but not saved: " + niceError(e)); }
+        try { await saveSignature(blob, { kind: tab, label: tab === "type" ? typed.slice(0, 80) : "Signature" }); toast(T("Signature saved to your account. Now drag a box where it goes.")); }
+        catch (e) { toast(T("Signature placed, but not saved: {err}", { err: niceError(e) })); }
       })();
     } else place(blob);
   };

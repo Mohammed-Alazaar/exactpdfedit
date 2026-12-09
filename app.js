@@ -1,5 +1,7 @@
 // app.js — UI for the PDF text editor prototype.
 const $ = (s) => document.querySelector(s);
+// Interface language: assets/i18n.js picks it and provides EPE_T. English text is the key.
+const t = (s, v) => (window.EPE_T ? window.EPE_T(s, v) : s.replace(/\{(\w+)\}/g, (m, k) => (v && k in v ? v[k] : m)));
 const toastEl = $("#toast");
 let toastT;
 function toast(msg, ms = 3200) {
@@ -26,7 +28,7 @@ async function ensureComplex(text) {
     EngineMod.setCjkMap(a, b); cjkMaps = true;
   }
   const need = EngineMod.fontKeysFor(text).filter((k) => !cxFiles[k]);
-  if (need.length) toast("Loading fonts for this language…", 2500);
+  if (need.length) toast(t("Loading fonts for this language…"), 2500);
   await Promise.all(need.map(async (k) => { const r = await fetch(fontUrl(k)); if (!r.ok) throw new Error("font " + k); cxFiles[k] = new Uint8Array(await r.arrayBuffer()); }));
   return true;
 }
@@ -65,7 +67,7 @@ async function boot() {
       if (done) break;
       chunks.push(value); got += value.length;
       bar.style.width = Math.min(100, (got / total) * 100).toFixed(1) + "%";
-      lab.textContent = `Loading the editing engine… ${(got / 1048576).toFixed(1)} of ${(total / 1048576).toFixed(1)} MB (one time)`;
+      lab.textContent = t("Loading the editing engine… {a} of {b} MB (one time)", { a: (got / 1048576).toFixed(1), b: (total / 1048576).toFixed(1) });
     }
     const bin = new Uint8Array(got); let o = 0;
     for (const c of chunks) { bin.set(c, o); o += c.length; }
@@ -73,7 +75,7 @@ async function boot() {
     mupdf = await import("./mupdf.js");
     EngineMod = await import("./engine.js");
     Engine = EngineMod.createEngine(mupdf);
-    lab.textContent = "Ready. Drop a PDF anywhere on this page.";
+    lab.textContent = t("Ready. Drop a PDF anywhere on this page.");
     bar.parentElement.classList.add("hide");
     window.__ready = true;
     window.dispatchEvent(new Event("epe-ready"));
@@ -92,19 +94,19 @@ async function boot() {
     }
   } catch (e) {
     console.error(e);
-    lab.textContent = "The editing engine could not load in this browser (" + e.message + "). Try a recent Chrome, Edge, Firefox or Safari.";
+    lab.textContent = t("The editing engine could not load in this browser ({err}). Try a recent Chrome, Edge, Firefox or Safari.", { err: e.message });
   }
 }
 boot();
 
 // ---------- open ----------
 async function openBytes(bytes, name, docId = null) {
-  if (!Engine) { toast("Still loading the engine, one moment…"); return; }
+  if (!Engine) { toast(t("Still loading the engine, one moment…")); return; }
   try {
     ed = new Engine.Editor(bytes);
     try { ed.doc.enableJournal(); } catch (_) {}
   } catch (e) {
-    toast("Couldn't open this file: " + (e.message || e)); return;
+    toast(t("Couldn't open this file: {err}", { err: e.message || e })); return;
   }
   fileName = name || "document.pdf";
   EPE.docId = docId;
@@ -114,22 +116,22 @@ async function openBytes(bytes, name, docId = null) {
   buildPages();
   updateUndo();
   if (startTool) { const t = startTool; startTool = null; if (t === "sign") setTimeout(() => $("#tSign")?.click(), 300); else if (t === "text") setTimeout(() => $("#tText").click(), 0); }
-  toast(`Opened ${fileName} · ${ed.pageCount()} page${ed.pageCount() > 1 ? "s" : ""}. Click any text to edit it.`);
+  toast(t(ed.pageCount() > 1 ? "Opened {name} · {n} pages. Click any text to edit it." : "Opened {name} · 1 page. Click any text to edit it.", { name: fileName, n: ed.pageCount() }));
   window.dispatchEvent(new CustomEvent("epe-opened", { detail: { saved: !!EPE.docId } }));
 }
 async function openFile(f) {
   if (!f) return;
-  if (!/pdf$/i.test(f.type) && !/\.pdf$/i.test(f.name)) { toast("Please choose a PDF file."); return; }
+  if (!/pdf$/i.test(f.type) && !/\.pdf$/i.test(f.name)) { toast(t("Please choose a PDF file.")); return; }
   openBytes(new Uint8Array(await f.arrayBuffer()), f.name);
 }
 $("#file").onchange = (e) => { openFile(e.target.files[0]); e.target.value = ""; };
 $("#file2").onchange = (e) => { openFile(e.target.files[0]); e.target.value = ""; };
 $("#sample").onclick = async () => {
-  if (!Engine) { toast("Still loading the engine, one moment…"); return; }
+  if (!Engine) { toast(t("Still loading the engine, one moment…")); return; }
   const r = await fetch("sample.pdf"); openBytes(new Uint8Array(await r.arrayBuffer()), "sample-invoice.pdf");
 };
 $("#sampleAr").onclick = async () => {
-  if (!Engine) { toast("Still loading the engine, one moment…"); return; }
+  if (!Engine) { toast(t("Still loading the engine, one moment…")); return; }
   ensureComplex().catch(() => {});
   const r = await fetch("sample-ar.pdf"); openBytes(new Uint8Array(await r.arrayBuffer()), "sample-arabic-invoice.pdf");
 };
@@ -159,10 +161,10 @@ function buildPages() {
     const el = document.createElement("div");
     el.className = "page"; el.dataset.i = i;
     const no = document.createElement("div"); no.className = "pno";
-    no.append(`Page ${i + 1} of ${n}`);
-    const addb = document.createElement("button"); addb.textContent = "+ Page after"; addb.title = "Insert a blank page after this one";
+    no.append(t("Page {a} of {b}", { a: i + 1, b: n }));
+    const addb = document.createElement("button"); addb.textContent = t("+ Page after"); addb.title = t("Insert a blank page after this one");
     addb.onclick = () => addPageAfter(i); no.append(addb);
-    if (n > 1) { const delb = document.createElement("button"); delb.textContent = "Delete page"; delb.title = "Delete this page (Undo brings it back)"; delb.onclick = () => removePage(i); no.append(delb); }
+    if (n > 1) { const delb = document.createElement("button"); delb.textContent = t("Delete page"); delb.title = t("Delete this page (Undo brings it back)"); delb.onclick = () => removePage(i); no.append(delb); }
     const canvas = document.createElement("canvas");
     const ov = document.createElement("div"); ov.className = "ov";
     el.append(no, canvas, ov); host.append(el);
@@ -204,12 +206,12 @@ function pageOp(label, fn, msg, scrollTo) {
   closeEditor(true);
   let r;
   try { try { ed.doc.beginOperation(label); } catch (_) {} r = fn(); try { ed.doc.endOperation(); } catch (_) {} }
-  catch (e) { try { ed.doc.abandonOperation(); } catch (_) {} console.error(e); toast("That didn't work: " + (e.message || e)); return; }
+  catch (e) { try { ed.doc.abandonOperation(); } catch (_) {} console.error(e); toast(t("That didn't work: {err}", { err: e.message || e })); return; }
   rebuildPages(typeof scrollTo === "function" ? scrollTo(r) : scrollTo);
   toast(msg);
 }
-function addPageAfter(i) { if (!ed) { toast("Open a PDF first."); return; } pageOp("Add page", () => ed.addBlankPage(i), `Blank page added as page ${i + 2}. Use Add text or Add image to fill it.`, (k) => k); }
-function removePage(i) { pageOp("Delete page", () => ed.deletePage(i), `Page ${i + 1} deleted. Undo brings it back.`, Math.max(0, i - 1)); }
+function addPageAfter(i) { if (!ed) { toast(t("Open a PDF first.")); return; } pageOp("Add page", () => ed.addBlankPage(i), t("Blank page added as page {n}. Use Add text or Add image to fill it.", { n: i + 2 }), (k) => k); }
+function removePage(i) { pageOp("Delete page", () => ed.deletePage(i), t("Page {n} deleted. Undo brings it back.", { n: i + 1 }), Math.max(0, i - 1)); }
 $("#tPage").onclick = () => addPageAfter(pages.length ? currentPage() : 0);
 
 function rerender(p) { p.dirty = true; return renderPage(p); }
@@ -221,7 +223,7 @@ function drawOverlay(p) {
   const Z = zoom;
   for (const img of p.data.images) {
     const d = document.createElement("div"); d.className = "img";
-    place(d, p, img.bbox); d.title = "Image · click to select";
+    place(d, p, img.bbox); d.title = t("Image · click to select");
     d.addEventListener("pointerdown", (e) => {
       if (mode !== "edit" || e.button > 0) return;
       e.stopPropagation(); e.preventDefault();
@@ -234,7 +236,7 @@ function drawOverlay(p) {
   for (const b of p.data.boxes || []) {
     const d = document.createElement("div"); d.className = "tbox";
     place(d, p, [b.bbox[0] - 2, b.bbox[1] - 2, b.bbox[2] + 2, b.bbox[3] + 2]);
-    d.dataset.t = b.meta.text; d.title = "Text box · click to edit, drag to move";
+    d.dataset.t = b.meta.text; d.title = t("Text box · click to edit, drag to move");
     bindBoxPointer(p, b, d);
     p.ov.append(d);
   }
@@ -242,7 +244,7 @@ function drawOverlay(p) {
     const d = document.createElement("div"); d.className = "run" + (run.editable ? "" : " ro");
     place(d, p, [run.bbox[0] - 1, run.bbox[1] - 1, run.bbox[2] + 1, run.bbox[3] + 1]);
     d.dataset.t = run.text;
-    d.title = run.editable ? `${run.fontLabel}, ${round(run.size)} pt` : "Rotated text can't be edited yet";
+    d.title = run.editable ? `${run.fontLabel}, ${round(run.size)} pt` : t("Rotated text can't be edited yet");
     bindRunPointer(p, run, d);
     p.ov.append(d);
   }
@@ -269,8 +271,8 @@ function select(s) {
   if (s.kind === "img" || s.kind === "box" || (s.item && s.item.editable)) {
     const arrow = (d, dx, dy, label) => el("button", { type: "button", className: "tb", title: label, "aria-label": label, onclick: () => nudge(dx, dy) },
       el("svg", { className: "i" }));
-    const row = el("div", { className: "nudge" }, el("span", { className: "muted", textContent: "Move" }));
-    for (const [d, dx, dy, label, path] of [["l", -2, 0, "Move left", "M15 6l-6 6 6 6"], ["u", 0, -2, "Move up", "M6 15l6-6 6 6"], ["dn", 0, 2, "Move down", "M6 9l6 6 6-6"], ["r", 2, 0, "Move right", "M9 6l6 6-6 6"]]) {
+    const row = el("div", { className: "nudge" }, el("span", { className: "muted", textContent: t("Move") }));
+    for (const [d, dx, dy, label, path] of [["l", -2, 0, t("Move left"), "M15 6l-6 6 6 6"], ["u", 0, -2, t("Move up"), "M6 15l6-6 6 6"], ["dn", 0, 2, t("Move down"), "M6 9l6 6 6-6"], ["r", 2, 0, t("Move right"), "M9 6l6 6-6 6"]]) {
       const b = arrow(d, dx, dy, label);
       b.innerHTML = `<svg class="i" viewBox="0 0 24 24"><path d="${path}"/></svg>`;
       row.append(b);
@@ -308,30 +310,30 @@ function textInspector(box, s) {
   const r = s.item, p = s.p;
   const st = ed.styleOf(r);
   const fam = s.family || "original";
-  box.append(el("h2", {}, "Selected text"));
+  box.append(el("h2", {}, t("Selected text")));
   // font family
-  const famSel = el("select", { title: "Font", onchange: () => restyle(p, r, { family: famSel.value }, "Change font") });
-  famSel.append(el("option", { value: "original" }, "Original: " + r.fontLabel),
+  const famSel = el("select", { title: t("Font"), onchange: () => restyle(p, r, { family: famSel.value }, "Change font") });
+  famSel.append(el("option", { value: "original" }, t("Original: {font}", { font: r.fontLabel })),
     el("option", { value: "Helvetica" }, "Sans (Helvetica)"), el("option", { value: "Times" }, "Serif (Times)"), el("option", { value: "Courier" }, "Mono (Courier)"));
   famSel.value = fam;
-  const size = el("input", { type: "number", min: 4, max: 200, step: 0.5, value: round(r.size), title: "Font size (pt)",
+  const size = el("input", { type: "number", min: 4, max: 200, step: 0.5, value: round(r.size), title: t("Font size (pt)"),
     onchange: () => { const v = Math.max(4, Math.min(200, +size.value || r.size)); if (Math.abs(v - r.size) > 0.04) restyle(p, r, { size: v }, "Change size"); } });
-  const col = el("input", { type: "color", value: cssColor(r.color), title: "Text colour",
+  const col = el("input", { type: "color", value: cssColor(r.color), title: t("Text colour"),
     onchange: () => restyle(p, r, { color: [1, 3, 5].map((k) => parseInt(col.value.substr(k, 2), 16) / 255) }, "Change colour") });
   const al = r.align || "left";
   const row1 = el("div", { className: "tbrow" },
-    tbtn("<b>B</b>", "Bold", () => restyle(p, r, { bold: !st.bold }, "Bold"), st.bold),
-    tbtn("<i style='font-family:serif'>I</i>", "Italic", () => restyle(p, r, { italic: !st.italic }, "Italic"), st.italic),
+    tbtn("<b>B</b>", t("Bold"), () => restyle(p, r, { bold: !st.bold }, "Bold"), st.bold),
+    tbtn("<i style='font-family:serif'>I</i>", t("Italic"), () => restyle(p, r, { italic: !st.italic }, "Italic"), st.italic),
     el("span", { className: "gap" }),
-    tbtn(ico("al"), "Align left", () => restyle(p, r, { align: "left" }, "Align"), al === "left"),
-    tbtn(ico("ac"), "Centre", () => restyle(p, r, { align: "center" }, "Align"), al === "center"),
-    tbtn(ico("ar"), "Align right", () => restyle(p, r, { align: "right" }, "Align"), al === "right"));
-  box.append(fld("Font", famSel), el("div", { className: "two" }, fld("Size (pt)", size), fld("Colour", col)), row1);
-  const ed1 = btn("Edit text", () => { const d = runEl(p, r); if (d) openRunEditor(p, r, d); });
-  const del = btn("Delete", () => { closeEditor(false); doOp(p, "Delete text", () => ed.deleteRun(p.i, r), "Text removed."); });
+    tbtn(ico("al"), t("Align left"), () => restyle(p, r, { align: "left" }, "Align"), al === "left"),
+    tbtn(ico("ac"), t("Centre"), () => restyle(p, r, { align: "center" }, "Align"), al === "center"),
+    tbtn(ico("ar"), t("Align right"), () => restyle(p, r, { align: "right" }, "Align"), al === "right"));
+  box.append(fld(t("Font"), famSel), el("div", { className: "two" }, fld(t("Size (pt)"), size), fld(t("Colour"), col)), row1);
+  const ed1 = btn(t("Edit text"), () => { const d = runEl(p, r); if (d) openRunEditor(p, r, d); });
+  const del = btn(t("Delete"), () => { closeEditor(false); doOp(p, "Delete text", () => ed.deleteRun(p.i, r), t("Text removed.")); });
   del.classList.add("danger");
   box.append(el("div", { className: "tbrow acts" }, ed1, del));
-  box.append(el("p", { className: "muted hint" }, "Drag the line to move it. Alignment sets which edge stays put when the text gets longer or shorter."));
+  box.append(el("p", { className: "muted hint" }, t("Drag the line to move it. Alignment sets which edge stays put when the text gets longer or shorter.")));
   if (s.result) box.append(el("div", { className: "status " + (s.result.mode === "original" ? "ok" : "warn") }, s.result.msg));
 }
 function ico(k) {
@@ -346,16 +348,16 @@ function imageInspector(box, s) {
   const g = { ...img.geom };
   const op = s.opacity !== undefined ? s.opacity : (() => { try { return ed.imageOpacity(p.i, img); } catch (_) { return 1; } })();
   s.opacity = op;
-  box.append(el("h2", {}, "Selected image"));
+  box.append(el("h2", {}, t("Selected image")));
   const apply = (ng, label, extra = {}) => transformSel(ng, label, extra);
-  const W = el("input", { type: "number", min: 2, step: 1, value: Math.round(g.w), title: "Width (pt)" });
-  const H = el("input", { type: "number", min: 2, step: 1, value: Math.round(g.h), title: "Height (pt)" });
-  const lock = el("input", { type: "checkbox", checked: true, title: "Keep proportions" });
+  const W = el("input", { type: "number", min: 2, step: 1, value: Math.round(g.w), title: t("Width (pt)") });
+  const H = el("input", { type: "number", min: 2, step: 1, value: Math.round(g.h), title: t("Height (pt)") });
+  const lock = el("input", { type: "checkbox", checked: true, title: t("Keep proportions") });
   W.onchange = () => { const w = Math.max(2, +W.value || g.w); apply({ ...g, w, h: lock.checked ? g.h * w / g.w : g.h }, "Resize image"); };
   H.onchange = () => { const h = Math.max(2, +H.value || g.h); apply({ ...g, h, w: lock.checked ? g.w * h / g.h : g.w }, "Resize image"); };
   const deg = Math.round(((g.angle * 180 / Math.PI) % 360 + 360) % 360 * 10) / 10;
-  const R = el("input", { type: "number", step: 1, value: deg, title: "Rotation (degrees)", onchange: () => apply({ ...g, angle: (+R.value || 0) * Math.PI / 180 }, "Rotate image") });
-  const O = el("input", { type: "range", min: 5, max: 100, step: 5, value: Math.round(op * 100), title: "Opacity" });
+  const R = el("input", { type: "number", step: 1, value: deg, title: t("Rotation (degrees)"), onchange: () => apply({ ...g, angle: (+R.value || 0) * Math.PI / 180 }, "Rotate image") });
+  const O = el("input", { type: "range", min: 5, max: 100, step: 5, value: Math.round(op * 100), title: t("Opacity") });
   const Ol = el("span", { className: "muted" }, Math.round(op * 100) + "%");
   O.oninput = () => { Ol.textContent = O.value + "%"; if (tf) tf.ghostOpacity(+O.value / 100); };
   O.onchange = () => apply(g, "Image opacity", { opacity: +O.value / 100 });
@@ -368,23 +370,23 @@ function imageInspector(box, s) {
     apply(ng, "Replace image", { src: bytes });
   } });
   box.append(
-    el("div", { className: "two" }, fld("Width (pt)", W), fld("Height (pt)", H)),
+    el("div", { className: "two" }, fld(t("Width (pt)"), W), fld(t("Height (pt)"), H)),
     el("label", { className: "chk" }, lock, " Keep proportions"),
-    el("div", { className: "two" }, fld("Rotation (°)", R), fld("Opacity", el("div", { className: "rng" }, O, Ol))),
+    el("div", { className: "two" }, fld(t("Rotation (°)"), R), fld(t("Opacity"), el("div", { className: "rng" }, O, Ol))),
     el("div", { className: "tbrow" },
-      tbtn(ico("rl"), "Rotate left 90°", () => apply({ ...g, angle: g.angle - Math.PI / 2 }, "Rotate image")),
-      tbtn(ico("rr"), "Rotate right 90°", () => apply({ ...g, angle: g.angle + Math.PI / 2 }, "Rotate image")),
-      tbtn(ico("fh"), "Flip horizontally", () => apply({ ...g, flip: -(g.flip || 1), angle: g.angle + Math.PI }, "Flip image")),
-      tbtn(ico("fv"), "Flip vertically", () => apply({ ...g, flip: -(g.flip || 1) }, "Flip image"))),
+      tbtn(ico("rl"), t("Rotate left 90°"), () => apply({ ...g, angle: g.angle - Math.PI / 2 }, "Rotate image")),
+      tbtn(ico("rr"), t("Rotate right 90°"), () => apply({ ...g, angle: g.angle + Math.PI / 2 }, "Rotate image")),
+      tbtn(ico("fh"), t("Flip horizontally"), () => apply({ ...g, flip: -(g.flip || 1), angle: g.angle + Math.PI }, "Flip image")),
+      tbtn(ico("fv"), t("Flip vertically"), () => apply({ ...g, flip: -(g.flip || 1) }, "Flip image"))),
     el("div", { className: "tbrow layer" },
-      tbtn(ico("up") + "<span>Front</span>", "Bring to front (above text)", () => apply(g, "Bring to front", { layer: "front" })),
-      tbtn(ico("dn") + "<span>Back</span>", "Send to back (behind text)", () => apply(g, "Send to back", { layer: "back" }))),
+      tbtn(ico("up") + "<span>" + t("Front") + "</span>", t("Bring to front (above text)"), () => apply(g, "Bring to front", { layer: "front" })),
+      tbtn(ico("dn") + "<span>" + t("Back") + "</span>", t("Send to back (behind text)"), () => apply(g, "Send to back", { layer: "back" }))),
   );
-  const rb = el("label", { className: "btn bordered" }, "Replace image…", rep);
-  const del = btn("Delete", () => doOp(p, "Delete image", () => ed.deleteImage(p.i, img), "Image removed."));
+  const rb = el("label", { className: "btn bordered" }, t("Replace image…"), rep);
+  const del = btn(t("Delete"), () => doOp(p, "Delete image", () => ed.deleteImage(p.i, img), t("Image removed.")));
   del.classList.add("danger");
   box.append(el("div", { className: "tbrow acts" }, rb, del));
-  box.append(el("p", { className: "muted hint" }, "Drag the image to move it, the square handles to resize (corners keep proportions; hold Shift to stretch), and the round handle to rotate (hold Shift for 15° steps)."));
+  box.append(el("p", { className: "muted hint" }, t("Drag the image to move it, the square handles to resize (corners keep proportions; hold Shift to stretch), and the round handle to rotate (hold Shift for 15° steps).")));
   showFrame(p, img, op);
 }
 function btn(label, fn) { const b = document.createElement("button"); b.textContent = label; b.style.border = "1px solid var(--line)"; b.onclick = fn; return b; }
@@ -477,30 +479,30 @@ function openRunEditor(p, run, el) {
 }
 async function commitEdit(p, run, text) {
     if (needsComplex(text) || run.rtl) {
-      try { await ensureComplex(text); } catch (e) { toast("Couldn't load the fonts for this language: " + (e.message || e)); return; }
+      try { await ensureComplex(text); } catch (e) { toast(t("Couldn't load the fonts for this language: {err}", { err: e.message || e })); return; }
     }
     doOp(p, "Edit text", () => ed.replaceRun(p.i, run, text), null, (res) => {
       if (!res) return;
       let msg, m = res.mode;
-      if (m === "deleted") msg = "Text removed.";
-      else if (m === "original") msg = `Kept the original font (${run.fontLabel}).`;
-      else if (m === "shaped" && !/[\u0600-\u06FF]/.test(text)) msg = "Written with the Noto font for this language.";
-      else if (m === "shaped") msg = `Arabic written right-to-left with joined letters, in ${res.arKey.startsWith("sans") ? "Noto Sans Arabic" : "Noto Naskh Arabic"}${res.arKey.endsWith("700") ? " Bold" : ""} (the file's own Arabic font can't be reused for new words).`;
+      if (m === "deleted") msg = t("Text removed.");
+      else if (m === "original") msg = t("Kept the original font ({font}).", { font: run.fontLabel });
+      else if (m === "shaped" && !/[\u0600-\u06FF]/.test(text)) msg = t("Written with the Noto font for this language.");
+      else if (m === "shaped") msg = t("Arabic written right-to-left with joined letters, in {font} (the file's own Arabic font can't be reused for new words).", { font: (res.arKey.startsWith("sans") ? "Noto Sans Arabic" : "Noto Naskh Arabic") + (res.arKey.endsWith("700") ? " Bold" : "") });
       else msg = fallbackMsg(run, res);
-      if (res.overflow > 2) msg += ` The new text is ${round(res.overflow)} pt wider than before; check it doesn't overlap.`;
+      if (res.overflow > 2) msg += " " + t("The new text is {n} pt wider than before; check it doesn't overlap.", { n: round(res.overflow) });
       toast(msg, 5200);
       const nr = findNear(p, run);
       if (nr) { if (run.align && nr.run.align !== run.align) nr.run.align = run.align; select({ p, kind: "run", item: nr.run, result: { mode: m === "shaped" ? "original" : m, msg } }); nr.el.classList.add("sel"); }
     });
 }
-const LIB_LABEL = { LiberationSans: "Liberation Sans (same size as Arial)", LiberationSerif: "Liberation Serif (same size as Times New Roman)", LiberationMono: "Liberation Mono (same size as Courier New)" };
+const LIB_LABEL = { LiberationSans: "Liberation Sans (" + t("same size as {f}", { f: "Arial" }) + ")", LiberationSerif: "Liberation Serif (" + t("same size as {f}", { f: "Times New Roman" }) + ")", LiberationMono: "Liberation Mono (" + t("same size as {f}", { f: "Courier New" }) + ")" };
 function fontNice(n) { const fam = Object.keys(LIB_LABEL).find((k) => n.startsWith(k)); if (fam) { const st = n.slice(fam.length + 1).replace("Regular", "").replace(/([a-z])([A-Z])/g, "$1 $2"); return LIB_LABEL[fam].replace(" (", (st ? " " + st : "") + " ("); } return n.replace(/-/g, " ").replace("Oblique", "Italic"); }
 function fallbackMsg(run, res) {
-  let m = `The file only carries the letters it already used in ${run.fontLabel}, and some of what you typed isn't among them, so this line now uses ${fontNice(res.fallbackName)}${res.otherScripts ? ", with Noto fonts for the other languages" : ""}.`;
-  if (res.missing && res.missing.length) m += ` Note: ${fmtMissing(res.missing)} can't be shown and became "?".`;
+  let m = t(res.otherScripts ? "The file only carries the letters it already used in {font}, and some of what you typed isn't among them, so this line now uses {fb}, with Noto fonts for the other languages." : "The file only carries the letters it already used in {font}, and some of what you typed isn't among them, so this line now uses {fb}.", { font: run.fontLabel, fb: fontNice(res.fallbackName) });
+  if (res.missing && res.missing.length) m += " " + t("Note: {chars} can't be shown and became \"?\".", { chars: fmtMissing(res.missing) });
   return m;
 }
-function fmtMissing(ms) { const s = ms.filter((c) => c.length === 1).map((c) => (c === " " ? "space" : `"${c}"`)); return s.length ? "the character" + (s.length > 1 ? "s " : " ") + s.slice(0, 6).join(", ") : "every needed character"; }
+function fmtMissing(ms) { const s = ms.filter((c) => c.length === 1).map((c) => (c === " " ? t("space") : `"${c}"`)); return s.length ? s.slice(0, 6).join(", ") : t("some characters"); }
 function findNear(p, run) {
   let best = null, bd = 1e9;
   p.data.runs.forEach((r, k) => {
@@ -534,7 +536,7 @@ async function restyle(p, run, ch, label) {
   } else closeEditor(true);
   const text = ch.text !== undefined ? ch.text : run.text;
   if (needsComplex(text) || run.rtl) {
-    try { await ensureComplex(text); } catch (e) { toast("Couldn't load the fonts for this language: " + (e.message || e)); return; }
+    try { await ensureComplex(text); } catch (e) { toast(t("Couldn't load the fonts for this language: {err}", { err: e.message || e })); return; }
   }
   const align = ch.align || (run.rtl || run.align === "right" ? "right" : run.align === "center" ? "center" : "left");
   if (!ch.align && run.align === "center") ch.align = "center";
@@ -550,14 +552,14 @@ async function restyle(p, run, ch, label) {
   }, null, (res) => {
     if (!res) return;
     let msg = "";
-    if (res.mode === "deleted") { toast("Text removed."); return; }
-    if (res.mode === "original") msg = `Kept the original font (${run.fontLabel}).`;
-    else if (res.mode === "styled") msg = `Now in ${fontNice(res.fallbackName)}.`;
-    else if (res.mode === "shaped" && !/[\u0600-\u06FF]/.test(text)) msg = "Written with the Noto font for this language.";
-    else if (res.mode === "shaped") msg = `Arabic in ${res.arKey.startsWith("sans") ? "Noto Sans Arabic" : "Noto Naskh Arabic"}${res.arKey.endsWith("700") ? " Bold" : ""}.`;
+    if (res.mode === "deleted") { toast(t("Text removed.")); return; }
+    if (res.mode === "original") msg = t("Kept the original font ({font}).", { font: run.fontLabel });
+    else if (res.mode === "styled") msg = t("Now in {font}.", { font: fontNice(res.fallbackName) });
+    else if (res.mode === "shaped" && !/[\u0600-\u06FF]/.test(text)) msg = t("Written with the Noto font for this language.");
+    else if (res.mode === "shaped") msg = t("Arabic in {font}.", { font: (res.arKey.startsWith("sans") ? "Noto Sans Arabic" : "Noto Naskh Arabic") + (res.arKey.endsWith("700") ? " Bold" : "") });
     else msg = fallbackMsg(run, res);
     if (res.missing && res.missing.length && res.mode !== "fallback") msg += ` ${fmtMissing(res.missing)} can't be shown in this font.`;
-    if (label === "Move text") msg = "Moved. " + msg;
+    if (label === "Move text") msg = t("Moved.") + " " + msg;
     toast(msg, 4200);
     const nr = findAt(p, target);
     if (nr) {
@@ -646,7 +648,7 @@ function showFrame(p, img, opacity) {
   removeFrame();
   const fr = document.createElement("div"); fr.className = "tf";
   for (const h of ["nw", "n", "ne", "e", "se", "s", "sw", "w"]) { const k = document.createElement("i"); k.className = "h h-" + h; k.dataset.h = h; fr.append(k); }
-  const rot = document.createElement("i"); rot.className = "rot"; rot.dataset.h = "rot"; rot.title = "Rotate"; fr.append(rot);
+  const rot = document.createElement("i"); rot.className = "rot"; rot.dataset.h = "rot"; rot.title = t("Rotate"); fr.append(rot);
   p.ov.append(fr);
   tf = { p, img, g0: { ...img.geom }, g: { ...img.geom }, el: fr, opacity, ghost: null,
     ghostOpacity(o) { /* preview only while dragging */ void o; } };
@@ -738,8 +740,8 @@ async function transformSel(g, label, extra) {
       if (d < bd) { bd = d; best = im; }
     }
     if (best && bd < 6) select({ p, kind: "img", item: best, opacity });
-    if (res && extra.layer) toast(extra.layer === "back" ? "Image sent behind the text." : "Image brought in front of the text.");
-    else if (res && !res.precise) toast("Done. This image was drawn in a way that needed a wider removal; check nearby images.", 5000);
+    if (res && extra.layer) toast(t(extra.layer === "back" ? "Image sent behind the text." : "Image brought in front of the text."));
+    else if (res && !res.precise) toast(t("Done. This image was drawn in a way that needed a wider removal; check nearby images."), 5000);
   });
   busy = false;
 }
@@ -757,7 +759,7 @@ async function doOp(p, label, fn, okMsg, after) {
     ed.abandonOp();
     console.error(e);
     const at = ((e.stack || "").split("\n").find((l) => /engine|app/.test(l)) || "").replace(/^\s*at\s*/, "").replace(/\(?https?:\/\/[^)]*\//, "(").slice(0, 80);
-    toast("That edit failed: " + (e.message || e) + (at ? " [" + at + "]" : ""), 9000); return;
+    toast(t("That edit failed: {err}", { err: e.message || e }) + (at ? " [" + at + "]" : ""), 9000); return;
   }
   ed.fontInfoCache.clear();
   if (sel && (sel.kind === "img" || sel.p === p)) select(null);
@@ -774,7 +776,7 @@ function updateUndo() {
 async function undoRedo(which) {
   if (!ed) return;
   closeEditor(false);
-  try { which === "undo" ? ed.doc.undo() : ed.doc.redo(); } catch (e) { toast("Nothing to " + which + "."); return; }
+  try { which === "undo" ? ed.doc.undo() : ed.doc.redo(); } catch (e) { toast(t(which === "undo" ? "Nothing to undo." : "Nothing to redo.")); return; }
   ed.fontInfoCache.clear();
   if (ed.pageCount() !== pages.length) { const k = currentPage(); rebuildPages(Math.min(k, ed.pageCount() - 1)); return; }
   select(null); rerenderAll(); updateUndo();
@@ -794,18 +796,18 @@ function setMode(m) {
 }
 $("#tEdit").onclick = () => setMode("edit");
 $("#tText").onclick = () => {
-  if (mode === "addtext") { setMode("edit"); toast("Back to editing."); return; }
-  setMode("addtext"); toast("Drag a box on the page for wrapped text, or click for a single line. Click Add text again (or Esc) to stop.");
+  if (mode === "addtext") { setMode("edit"); toast(t("Back to editing.")); return; }
+  setMode("addtext"); toast(t("Drag a box on the page for wrapped text, or click for a single line. Click Add text again (or Esc) to stop."));
 };
 $("#imgfile").onchange = (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) startImage(f); };
 async function startImage(f) {
-  if (!ed) { toast("Open a PDF first."); return; }
+  if (!ed) { toast(t("Open a PDF first.")); return; }
   const bytes = new Uint8Array(await f.arrayBuffer());
   let w = 1, h = 1;
   try { const bm = await createImageBitmap(f); w = bm.width; h = bm.height; } catch (_) {}
   pendingImage = { bytes, ratio: h / w, name: f.name };
   setMode("addimage");
-  toast("Drag a box on the page where the image should go (or just click).");
+  toast(t("Drag a box on the page where the image should go (or just click)."));
 }
 
 function bindOverlay(p) {
@@ -839,7 +841,7 @@ function bindOverlay(p) {
     }
     const img = pendingImage; pendingImage = null;
     setMode("edit");
-    doOp(p, "Add image", () => ed.addImage(p.i, img.bytes, rect), "Image added. Click it to select or delete.");
+    doOp(p, "Add image", () => ed.addImage(p.i, img.bytes, rect), t("Image added. Click it to select or delete."));
   });
   p.ov.addEventListener("click", (e) => {
     if (e.target !== p.ov) return;
@@ -892,12 +894,12 @@ async function newTextBox(p, rect, auto) {
   const st = newStyle();
   const meta = { ...st, x: rect[0], y: rect[1], w: auto ? 0 : rect[2] - rect[0], text: "" };
   boxEditor(p, meta, async (text) => {
-    if (!text || !text.trim()) { toast("Nothing added. Click or drag on the page to start a text box, or press Esc to stop."); return; }
+    if (!text || !text.trim()) { toast(t("Nothing added. Click or drag on the page to start a text box, or press Esc to stop.")); return; }
     setMode("edit");
-    if (needsComplex(text)) { try { await ensureComplex(text); } catch (e) { toast("Couldn't load the fonts for this language: " + (e.message || e)); return; } }
+    if (needsComplex(text)) { try { await ensureComplex(text); } catch (e) { toast(t("Couldn't load the fonts for this language: {err}", { err: e.message || e })); return; } }
     let id = null;
     await doOp(p, "Add text", () => { const r = ed.writeBox(p.i, { ...meta, text }); id = r.meta.id; return r; }, null, (res) => {
-      toast(res && res.missing.length ? `Added. ${fmtMissing(res.missing)} can't be shown in the standard fonts and became "?".` : "Text added. Ctrl+Z removes it; click it to edit, drag to move, drag its side handles to resize.");
+      toast(res && res.missing.length ? t("Added. {chars} can't be shown in the standard fonts and became \"?\".", { chars: fmtMissing(res.missing) }) : t("Text added. Ctrl+Z removes it; click it to edit, drag to move, drag its side handles to resize."));
       selectBox(p, id);
     });
   });
@@ -915,10 +917,10 @@ async function boxChange(p, b, ch, label) {
     if (t !== b.meta.text) ch.text = t;
   } else closeEditor(true);
   const text = ch.text !== undefined ? ch.text : b.meta.text;
-  if (needsComplex(text)) { try { await ensureComplex(text); } catch (e) { toast("Couldn't load the fonts for this language: " + (e.message || e)); return; } }
+  if (needsComplex(text)) { try { await ensureComplex(text); } catch (e) { toast(t("Couldn't load the fonts for this language: {err}", { err: e.message || e })); return; } }
   busy = true;
   await doOp(p, label, () => ed.updateBox(p.i, b.id, ch), null, (res) => {
-    if (!res || !res.meta) { toast("Text box removed."); return; }
+    if (!res || !res.meta) { toast(t("Text box removed.")); return; }
     if (res.missing.length) toast(`${fmtMissing(res.missing)} can't be shown in the standard fonts and became "?".`, 5000);
     selectBox(p, res.meta.id);
   });
@@ -997,31 +999,31 @@ function showBoxFrame(p, b) {
 }
 function boxInspector(box, s) {
   const b = s.item, p = s.p, m = b.meta;
-  box.append(el("h2", {}, "Text box"));
-  const famSel = el("select", { title: "Font", onchange: () => boxChange(p, b, { family: famSel.value }, "Change font") },
+  box.append(el("h2", {}, t("Text box")));
+  const famSel = el("select", { title: t("Font"), onchange: () => boxChange(p, b, { family: famSel.value }, "Change font") },
     el("option", { value: "Helvetica" }, "Sans (Helvetica)"), el("option", { value: "Times" }, "Serif (Times)"), el("option", { value: "Courier" }, "Mono (Courier)"));
   famSel.value = m.family || "Helvetica";
-  const size = el("input", { type: "number", min: 4, max: 200, step: 0.5, value: round(m.size), title: "Font size (pt)",
+  const size = el("input", { type: "number", min: 4, max: 200, step: 0.5, value: round(m.size), title: t("Font size (pt)"),
     onchange: () => { const v = Math.max(4, Math.min(200, +size.value || m.size)); if (v !== m.size) boxChange(p, b, { size: v }, "Change size"); } });
-  const col = el("input", { type: "color", value: cssColor(m.color), title: "Text colour",
+  const col = el("input", { type: "color", value: cssColor(m.color), title: t("Text colour"),
     onchange: () => boxChange(p, b, { color: [1, 3, 5].map((k) => parseInt(col.value.substr(k, 2), 16) / 255) }, "Change colour") });
-  const W = el("input", { type: "number", min: 0, step: 1, value: Math.round(m.w || 0), title: "Box width (pt), 0 = fit the text",
+  const W = el("input", { type: "number", min: 0, step: 1, value: Math.round(m.w || 0), title: t("Box width (pt), 0 = fit the text"),
     onchange: () => boxChange(p, b, { w: Math.max(0, +W.value || 0) }, "Resize text box") });
   const al = m.align || "auto";
-  box.append(fld("Font", famSel), el("div", { className: "two" }, fld("Size (pt)", size), fld("Colour", col)),
+  box.append(fld(t("Font"), famSel), el("div", { className: "two" }, fld(t("Size (pt)"), size), fld(t("Colour"), col)),
     el("div", { className: "tbrow" },
-      tbtn("<b>B</b>", "Bold", () => boxChange(p, b, { bold: !m.bold }, "Bold"), !!m.bold),
-      tbtn("<i style='font-family:serif'>I</i>", "Italic", () => boxChange(p, b, { italic: !m.italic }, "Italic"), !!m.italic),
+      tbtn("<b>B</b>", t("Bold"), () => boxChange(p, b, { bold: !m.bold }, "Bold"), !!m.bold),
+      tbtn("<i style='font-family:serif'>I</i>", t("Italic"), () => boxChange(p, b, { italic: !m.italic }, "Italic"), !!m.italic),
       el("span", { className: "gap" }),
-      tbtn(ico("al"), "Align left", () => boxChange(p, b, { align: "left" }, "Align"), al === "left"),
-      tbtn(ico("ac"), "Centre", () => boxChange(p, b, { align: "center" }, "Align"), al === "center"),
-      tbtn(ico("ar"), "Align right", () => boxChange(p, b, { align: "right" }, "Align"), al === "right")),
-    fld("Box width (pt, 0 = fit text)", W));
-  const ed1 = btn("Edit text", () => openBoxEditor(p, b));
-  const del = btn("Delete", () => { closeEditor(false); doOp(p, "Delete text box", () => ed.removeBox(p.i, b.id), "Text box removed."); });
+      tbtn(ico("al"), t("Align left"), () => boxChange(p, b, { align: "left" }, "Align"), al === "left"),
+      tbtn(ico("ac"), t("Centre"), () => boxChange(p, b, { align: "center" }, "Align"), al === "center"),
+      tbtn(ico("ar"), t("Align right"), () => boxChange(p, b, { align: "right" }, "Align"), al === "right")),
+    fld(t("Box width (pt, 0 = fit text)"), W));
+  const ed1 = btn(t("Edit text"), () => openBoxEditor(p, b));
+  const del = btn(t("Delete"), () => { closeEditor(false); doOp(p, "Delete text box", () => ed.removeBox(p.i, b.id), t("Text box removed.")); });
   del.classList.add("danger");
   box.append(el("div", { className: "tbrow acts" }, ed1, del));
-  box.append(el("p", { className: "muted hint" }, "Drag the box to move it and its side handles to make it wider or narrower; the text re-wraps. In a drawn box Enter starts a new line; Ctrl+Enter (⌘+Enter) or clicking outside finishes."));
+  box.append(el("p", { className: "muted hint" }, t("Drag the box to move it and its side handles to make it wider or narrower; the text re-wraps. In a drawn box Enter starts a new line; Ctrl+Enter (⌘+Enter) or clicking outside finishes.")));
   showBoxFrame(p, b);
 }
 function ptOf(p, e) {
@@ -1121,18 +1123,18 @@ $("#dl").onclick = async () => {
   if (!ed) return;
   closeEditor(true);
   let bytes;
-  try { bytes = buildBytes(); } catch (e) { toast("Couldn't build the PDF: " + (e.message || e)); return; }
+  try { bytes = buildBytes(); } catch (e) { toast(t("Couldn't build the PDF: {err}", { err: e.message || e })); return; }
   const name = fileName.replace(/\.pdf$/i, "") + "-edited.pdf";
   const cap = await dlCap;
   if (cap) {
-    try { await cap.save({ filename: name, data: new Blob([bytes], { type: "application/pdf" }) }); toast("Saved " + name); window.dispatchEvent(new Event("epe-downloaded")); }
-    catch (e) { if (e && e.code !== "declined") toast("Download unavailable here (" + (e.code || e.message) + ")."); }
+    try { await cap.save({ filename: name, data: new Blob([bytes], { type: "application/pdf" }) }); toast(t("Saved {name}", { name })); window.dispatchEvent(new Event("epe-downloaded")); }
+    catch (e) { if (e && e.code !== "declined") toast(t("Download unavailable here ({err}).", { err: e.code || e.message })); }
     return;
   }
   const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
   const a = document.createElement("a"); a.href = url; a.download = name; document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 4000);
-  toast("Downloaded " + name);
+  toast(t("Downloaded {name}", { name }));
   window.dispatchEvent(new Event("epe-downloaded"));
 };
 
@@ -1159,7 +1161,7 @@ function nudge(dx, dy) {
     cur = best;
     pill.hidden = false;
     pill.textContent = `${cur + 1} / ${pages.length}`;
-    pill.setAttribute("aria-label", `Page ${cur + 1} of ${pages.length}. Jump to a page`);
+    pill.setAttribute("aria-label", t("Page {a} of {b}. Jump to a page", { a: cur + 1, b: pages.length }));
   };
   sc.addEventListener("scroll", () => { if (!raf) raf = requestAnimationFrame(update); }, { passive: true });
   new MutationObserver(() => update()).observe($("#pages"), { childList: true });
@@ -1180,11 +1182,11 @@ async function shareDoc() {
   if (!ed) return;
   closeEditor(true);
   let bytes;
-  try { bytes = buildBytes(); } catch (e) { toast("Couldn't build the PDF: " + (e.message || e)); return; }
+  try { bytes = buildBytes(); } catch (e) { toast(t("Couldn't build the PDF: {err}", { err: e.message || e })); return; }
   const name = fileName.replace(/\.pdf$/i, "") + "-edited.pdf";
   const file = new File([bytes], name, { type: "application/pdf" });
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
-    try { await navigator.share({ files: [file], title: name }); } catch (e) { if (e && e.name !== "AbortError") toast("Sharing failed. Use Download instead."); }
+    try { await navigator.share({ files: [file], title: name }); } catch (e) { if (e && e.name !== "AbortError") toast(t("Sharing failed. Use Download instead.")); }
   } else $("#dl").click();
 }
 const canShareFiles = (() => { try { return !!(navigator.canShare && navigator.canShare({ files: [new File([new Uint8Array(1)], "a.pdf", { type: "application/pdf" })] })); } catch { return false; } })();
@@ -1234,9 +1236,9 @@ window.addEventListener("keydown", (e) => {
   else if ((e.key === "Delete" || e.key === "Backspace") && sel) {
     e.preventDefault();
     const s = sel;
-    if (s.kind === "img") doOp(s.p, "Delete image", () => ed.deleteImage(s.p.i, s.item), "Image removed.");
-    else if (s.kind === "box") doOp(s.p, "Delete text box", () => ed.removeBox(s.p.i, s.item.id), "Text box removed.");
-    else doOp(s.p, "Delete text", () => ed.deleteRun(s.p.i, s.item), "Text removed.");
+    if (s.kind === "img") doOp(s.p, "Delete image", () => ed.deleteImage(s.p.i, s.item), t("Image removed."));
+    else if (s.kind === "box") doOp(s.p, "Delete text box", () => ed.removeBox(s.p.i, s.item.id), t("Text box removed."));
+    else doOp(s.p, "Delete text", () => ed.deleteRun(s.p.i, s.item), t("Text removed."));
     select(null);
   } else if (!mod && ed) {
     if (e.key === "e") setMode("edit"); else if (e.key === "t") $("#tText").click(); else if (e.key === "i") $("#imgfile").click();
@@ -1244,8 +1246,8 @@ window.addEventListener("keydown", (e) => {
   }
 });
 // show the right shortcut names for this computer
-$("#undo").title = `Undo (${MOD}Z)`;
-$("#redo").title = isMac ? "Redo (⇧⌘Z)" : "Redo (Ctrl+Shift+Z or Ctrl+Y)";
-$("#dl").title = `Download PDF (${MOD}S)`;
+$("#undo").title = t("Undo") + ` (${MOD}Z)`;
+$("#redo").title = t("Redo") + (isMac ? " (⇧⌘Z)" : " (Ctrl+Shift+Z, Ctrl+Y)");
+$("#dl").title = t("Download PDF") + ` (${MOD}S)`;
 document.querySelectorAll(".kmod").forEach((x) => { x.textContent = isMac ? "⌘" : "Ctrl"; });
 window.addEventListener("resize", () => { /* keep zoom; pages are centred */ });
