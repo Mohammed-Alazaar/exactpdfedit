@@ -547,7 +547,7 @@ export function createEngine(mupdf) {
       const anchorX = align === "right" ? bbox[2] : align === "center" ? (bbox[0] + bbox[2]) / 2 : bbox[0];
       if (hasRTL(text) || run.rtl) {
         if (!this.writeComplex) throw new Error("Arabic support is still loading. Try again in a moment.");
-        this.deleteRun(pageIndex, run);
+        if (!ch.virtual) this.deleteRun(pageIndex, run);
         if (!text.trim()) return { mode: "deleted" };
         const fam = family !== "original" ? family : cur.family;
         const latinName = styleChanged ? this.base14Name(fam, bold, italic) : (run.latinFont ? this.fallbackFor(run.latinFont) : undefined);
@@ -576,13 +576,13 @@ export function createEngine(mupdf) {
       }
       if (fallbackName && needsUnicode(text)) {
         if (!this.writeComplex) throw new Error("Extra fonts are still loading. Try again in a moment.");
-        this.deleteRun(pageIndex, run);
+        if (!ch.virtual) this.deleteRun(pageIndex, run);
         if (!text.trim()) return { mode: "deleted" };
         const res = this.writeComplex(pageIndex, text, size, color, [anchorX, baseY], align, run.fontName, { latinName: fallbackName, italic: false });
         return { mode, fallbackName: LIB_FOR[fallbackName] || fallbackName, missing: res.missing, notInFile, align, unicode: true, otherScripts: fontKeysFor(text).length > 0,
           overflow: res.width > oldWidth + size * 0.5 ? res.width - oldWidth : 0 };
       }
-      this.deleteRun(pageIndex, run);
+      if (!ch.virtual) this.deleteRun(pageIndex, run);
       if (!text.trim()) return { mode: "deleted" };
       const { obj: obj2, m } = this.toPdf(pageIndex);
       if (!fallbackName) {
@@ -599,6 +599,20 @@ export function createEngine(mupdf) {
       const x = align === "right" ? anchorX - enc.width : align === "center" ? anchorX - enc.width / 2 : anchorX;
       this.appendContent(obj2, textOps(fontKey, size, color, m, [x, baseY], enc.hex));
       return { mode, fallbackName, missing, notInFile, align, overflow: enc.width > oldWidth + size * 0.5 ? enc.width - oldWidth : 0 };
+    }
+
+    // Width of `text` in this line's own font when every letter is in the file, else in the
+    // standard font the line would fall back to. Used to wrap paragraphs.
+    measureForRun(pageIndex, run, text, fallback = false) {
+      if (!fallback) try {
+        const { obj } = this.toPdf(pageIndex);
+        const found = this.findFontResource(obj, run.fontName);
+        if (found && found.ref && found.ref.isIndirect()) {
+          const e = this.encodeWithOriginal(this.fontInfo(found.obj), text, run.size);
+          if (e.ok) return { width: e.width, original: true };
+        }
+      } catch (_) {}
+      return { width: this.encodeLatin(text, this.fallbackFor(run.fontName), run.size).width, original: false };
     }
 
     addText(pageIndex, pt, text, size, color, family) {

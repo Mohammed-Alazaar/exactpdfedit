@@ -111,7 +111,7 @@ async function openBytes(bytes, name, docId = null) {
   }
   fileName = name || "document.pdf";
   EPE.docId = docId;
-  dirty = false; clearTimeout(asT); fbMarks.clear();
+  dirty = false; clearTimeout(asT); fbMarks.clear(); hist = []; hpos = 0; renderHist();
   setClip(null); // a copied image belongs to the previous file
   $("#drop").classList.add("hide");
   $("#dl").disabled = false;
@@ -214,6 +214,7 @@ function pageOp(label, fn, msg, scrollTo) {
   try { try { ed.doc.beginOperation(label); } catch (_) {} r = fn(); try { ed.doc.endOperation(); } catch (_) {} }
   catch (e) { try { ed.doc.abandonOperation(); } catch (_) {} console.error(e); toast(t("That didn't work: {err}", { err: e.message || e })); return; }
   markDirty();
+  histPush({ label, page: typeof r === "number" ? r : null, bbox: null, detail: "" });
   rebuildPages(typeof scrollTo === "function" ? scrollTo(r) : scrollTo);
   toast(msg);
 }
@@ -267,7 +268,7 @@ const round = (v) => Math.round(v * 10) / 10;
 // ---------- selection & inspector ----------
 function select(s) {
   document.querySelectorAll(".sel").forEach((x) => x.classList.remove("sel"));
-  removeFrame();
+  removeFrame(); removeFtb();
   sel = s;
   const box = $("#insp");
   if (!s) { box.classList.add("hide"); box.textContent = ""; document.body.classList.remove("has-sel"); return; }
@@ -275,8 +276,9 @@ function select(s) {
   box.textContent = "";
   if (s.kind === "img") imageInspector(box, s);
   else if (s.kind === "box") boxInspector(box, s);
+  else if (s.kind === "multi") multiInspector(box, s);
   else textInspector(box, s);
-  if (s.kind === "img" || s.kind === "box" || (s.item && s.item.editable)) {
+  if (s.kind === "img" || s.kind === "box" || s.kind === "multi" || (s.item && s.item.editable)) {
     const arrow = (d, dx, dy, label) => el("button", { type: "button", className: "tb", title: label, "aria-label": label, onclick: () => nudge(dx, dy) },
       el("svg", { className: "i" }));
     const row = el("div", { className: "nudge" }, el("span", { className: "muted", textContent: t("Move") }));
@@ -289,6 +291,7 @@ function select(s) {
   }
   document.body.classList.toggle("has-sel", true);
   $("#side").classList.remove("full");
+  if (!phone()) showFtb(s);
   // phones: keep the selected item visible above the bottom sheet
   if (matchMedia("(max-width:700px)").matches) setTimeout(() => {
     const t = document.querySelector(".editbox, .tf, .run.sel, .img.sel, .tbox.sel"); if (!t) return;
@@ -341,6 +344,8 @@ function textInspector(box, s) {
   const del = btn(t("Delete"), () => { closeEditor(false); doOp(p, "Delete text", () => ed.deleteRun(p.i, r), t("Text removed.")); });
   del.classList.add("danger");
   box.append(el("div", { className: "tbrow acts" }, ed1, del));
+  const para = paragraphOf(p, r);
+  if (para) box.append(el("button", { type: "button", className: "parabtn", onclick: () => openParagraphEditor(p, para) }, t("Edit the whole paragraph ({n} lines)", { n: para.length })));
   box.append(el("p", { className: "muted hint" }, t("Drag the line to move it. Alignment sets which edge stays put when the text gets longer or shorter.")));
   if (s.result) {
     const st = el("div", { className: "status " + (s.result.mode === "original" ? "ok" : "warn") }, s.result.msg);
@@ -472,7 +477,7 @@ function wireBox(box, onCommit) {
   });
   box.addEventListener("blur", (e) => {
     // moving focus into the formatting panel keeps the box open; the panel applies the typed text
-    if (e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest("#insp")) return;
+    if (e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest("#insp,.ftb")) return;
     setTimeout(() => finish(true), 0);
   });
   box.addEventListener("paste", (e) => { e.preventDefault(); const t = (e.clipboardData.getData("text/plain") || "").replace(/\s*\n\s*/g, " "); document.execCommand("insertText", false, t); });
@@ -599,6 +604,8 @@ function bindRunPointer(p, run, d) {
     if (mode !== "edit" || e.button > 0 || multiTouch()) return;
     e.stopPropagation();
     if (!run.editable) return;
+    if (e.shiftKey && e.pointerType !== "touch") { e.preventDefault(); closeEditor(true); toggleMulti(p, run); return; }
+    if (sel && sel.kind === "multi" && sel.items.some((o) => o.run === run)) { e.preventDefault(); multiDrag(e, p, d); return; }
     const start = ptOf(p, e);
     let ghost = null, moved = false, aborted = false;
     const Z = zoom;
@@ -617,14 +624,16 @@ function bindRunPointer(p, run, d) {
       if (multiTouch()) return abort();
       if (!canDrag) { if (Math.hypot(ev.clientX - sx, ev.clientY - sy) > 8) clearTimeout(lp); return; }
       const pt = ptOf(p, ev);
-      const dx = pt[0] - start[0], dy = pt[1] - start[1];
+      let dx = pt[0] - start[0], dy = pt[1] - start[1];
       if (!moved && Math.hypot(dx, dy) * Z < 5) return;
       if (!moved) {
         moved = true; closeEditor(true);
         if (!(sel && sel.item === run)) select({ p, kind: "run", item: run });
-        d.classList.add("sel");
+        d.classList.add("sel"); removeFtb();
         ghost = makeGhost(p, [run.bbox[0] - 1, run.bbox[1] - 1, run.bbox[2] + 1, run.bbox[3] + 1]);
       }
+      ({ dx, dy } = snapMove(p, run.bbox, dx, dy, ev.altKey, [run]));
+      d._snap = [dx, dy];
       ghost.img.style.transform = `translate(${dx * Z}px, ${dy * Z}px)`;
       d.style.transform = `translate(${dx * Z}px, ${dy * Z}px)`;
     };
@@ -637,8 +646,8 @@ function bindRunPointer(p, run, d) {
         if (ev.pointerType === "touch" && phone() && run.size * zoom < 13) zoomToRun(p, run); else openRunEditor(p, run, d);
         return;
       }
-      const pt = ptOf(p, ev);
-      const dx = pt[0] - start[0], dy = pt[1] - start[1];
+      clearGuides();
+      const [dx, dy] = d._snap || [0, 0];
       ghost.keep = true;
       restyle(p, run, { dx, dy }, "Move text").finally(() => ghost.remove());
     };
@@ -710,8 +719,10 @@ function startGesture(e, kind) {
     const pt = ptOf(p, ev);
     const g = { ...g0 };
     if (kind === "move") {
-      g.cx = g0.cx + pt[0] - start[0]; g.cy = g0.cy + pt[1] - start[1];
       if (!changed && Math.hypot(pt[0] - start[0], pt[1] - start[1]) * zoom < 3) return;
+      const bb0 = g0.angle ? tf.img.bbox : [g0.cx - g0.w / 2, g0.cy - g0.h / 2, g0.cx + g0.w / 2, g0.cy + g0.h / 2];
+      const sn = snapMove(p, bb0, pt[0] - start[0], pt[1] - start[1], ev.altKey, [tf.img]);
+      g.cx = g0.cx + sn.dx; g.cy = g0.cy + sn.dy;
     } else if (kind === "rot") {
       let a = Math.atan2(pt[1] - g0.cy, pt[0] - g0.cx) + Math.PI / 2;
       const step = ev.shiftKey ? Math.PI / 12 : Math.PI / 2;
@@ -736,6 +747,7 @@ function startGesture(e, kind) {
   };
   const up = () => {
     target.removeEventListener("pointermove", move); target.removeEventListener("pointerup", up); target.removeEventListener("pointercancel", up);
+    clearGuides();
     if (aborted || !changed) return;
     const g = tf.g;
     const label = kind === "move" ? "Move image" : kind === "rot" ? "Rotate image" : "Resize image";
@@ -789,11 +801,13 @@ async function doOp(p, label, fn, okMsg, after) {
   }
   ed.fontInfoCache.clear();
   markDirty();
+  const pre = histPre(p, label);
   if (sel && (sel.kind === "img" || sel.p === p)) select(null);
   await rerender(p);
   updateUndo();
   if (okMsg) toast(okMsg);
   if (after) after(res);
+  histPush(pre);
 }
 function updateUndo() {
   let u = false, r = false;
@@ -806,6 +820,7 @@ async function undoRedo(which) {
   try { which === "undo" ? ed.doc.undo() : ed.doc.redo(); } catch (e) { toast(t(which === "undo" ? "Nothing to undo." : "Nothing to redo.")); return; }
   ed.fontInfoCache.clear();
   markDirty();
+  histMove(which === "undo" ? -1 : 1);
   if (ed.pageCount() !== pages.length) { const k = currentPage(); rebuildPages(Math.min(k, ed.pageCount() - 1)); return; }
   select(null); rerenderAll(); updateUndo();
 }
@@ -844,6 +859,12 @@ function bindOverlay(p) {
   p.ov.addEventListener("pointerdown", (e) => {
     if (multiTouch()) { if (drag) { drag.r.remove(); drag = null; } return; }
     if (e.target !== p.ov && mode !== "addimage") return;
+    if (mode === "edit" && e.pointerType !== "touch" && e.button === 0) {
+      const pt = ptOf(p, e);
+      const r = document.createElement("div"); r.className = "drag marquee"; p.ov.append(r);
+      drag = { start: pt, r, kind: "marquee", shift: e.shiftKey }; p.ov.setPointerCapture(e.pointerId);
+      return;
+    }
     if ((mode === "addimage" && pendingImage) || mode === "addtext") {
       e.preventDefault();
       if (editing) { closeEditor(true); if (mode !== "addtext") return; }
@@ -860,8 +881,9 @@ function bindOverlay(p) {
   });
   p.ov.addEventListener("pointerup", (e) => {
     if (!drag) return;
-    const a = drag.start, b = ptOf(p, e), kind = drag.kind; drag.r.remove(); drag = null;
+    const a = drag.start, b = ptOf(p, e), kind = drag.kind, shift = drag.shift; drag.r.remove(); drag = null;
     let rect = [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])];
+    if (kind === "marquee") { if ((rect[2] - rect[0]) * zoom > 6 || (rect[3] - rect[1]) * zoom > 6) { marqueeSelect(p, rect, shift); p._noClick = true; } return; }
     const small = rect[2] - rect[0] < 12;
     if (kind === "addtext") { newTextBox(p, small ? [a[0], a[1], a[0], a[1]] : rect, small); return; }
     if (small || rect[3] - rect[1] < 8) {
@@ -874,6 +896,7 @@ function bindOverlay(p) {
   });
   p.ov.addEventListener("click", (e) => {
     if (e.target !== p.ov) return;
+    if (p._noClick) { p._noClick = false; return; }
     if (mode === "edit") { closeEditor(true); select(null); }
   });
 }
@@ -911,7 +934,7 @@ function boxEditor(p, meta, onDone) {
     e.stopPropagation();
   });
   box.addEventListener("blur", (e) => {
-    if (e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest("#insp")) return;
+    if (e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest("#insp,.ftb")) return;
     setTimeout(() => finish(true), 0);
   });
   box.addEventListener("paste", (e) => { e.preventDefault(); document.execCommand("insertText", false, (e.clipboardData.getData("text/plain") || "")); });
@@ -967,9 +990,11 @@ function bindBoxPointer(p, b, d) {
       if (aborted) return;
       if (multiTouch()) return abort();
       const pt = ptOf(p, ev);
-      const dx = pt[0] - start[0], dy = pt[1] - start[1];
+      let dx = pt[0] - start[0], dy = pt[1] - start[1];
       if (!moved && Math.hypot(dx, dy) * Z < 5) return;
-      if (!moved) { moved = true; closeEditor(true); if (!(sel && sel.item === b)) select({ p, kind: "box", item: b }); ghost = makeGhost(p, [b.bbox[0] - 1, b.bbox[1] - 1, b.bbox[2] + 1, b.bbox[3] + 1]); }
+      if (!moved) { moved = true; closeEditor(true); if (!(sel && sel.item === b)) select({ p, kind: "box", item: b }); removeFtb(); ghost = makeGhost(p, [b.bbox[0] - 1, b.bbox[1] - 1, b.bbox[2] + 1, b.bbox[3] + 1]); }
+      ({ dx, dy } = snapMove(p, b.bbox, dx, dy, ev.altKey, [b]));
+      d._snap = [dx, dy];
       ghost.img.style.transform = `translate(${dx * Z}px, ${dy * Z}px)`;
       if (tf && tf.box) { tf.el.style.transform = `translate(${dx * Z}px, ${dy * Z}px)`; }
     };
@@ -977,8 +1002,9 @@ function bindBoxPointer(p, b, d) {
       d.removeEventListener("pointermove", move); d.removeEventListener("pointerup", up); d.removeEventListener("pointercancel", up);
       if (aborted) return;
       if (!moved) { if (ev.type === "pointerup") openBoxEditor(p, b); return; }
-      const pt = ptOf(p, ev);
-      boxChange(p, b, { x: b.meta.x + pt[0] - start[0], y: b.meta.y + pt[1] - start[1] }, "Move text box").finally(() => ghost.remove());
+      clearGuides();
+      const [sdx, sdy] = d._snap || [0, 0];
+      boxChange(p, b, { x: b.meta.x + sdx, y: b.meta.y + sdy }, "Move text box").finally(() => ghost.remove());
     };
     d.setPointerCapture(e.pointerId);
     d.addEventListener("pointermove", move); d.addEventListener("pointerup", up); d.addEventListener("pointercancel", up);
@@ -1207,6 +1233,7 @@ async function pasteImage(pageIdx) {
 function nudge(dx, dy) {
   if (!sel) return;
   closeEditor(true);
+  if (sel.kind === "multi") { multiApply({ dx, dy }, "Move text"); return; }
   if (sel.kind === "img") transformSel({ ...sel.item.geom, cx: sel.item.geom.cx + dx, cy: sel.item.geom.cy + dy }, "Nudge image", {});
   else if (sel.kind === "box") boxChange(sel.p, sel.item, { x: sel.item.meta.x + dx, y: sel.item.meta.y + dy }, "Move text box");
   else if (sel.item.editable) restyle(sel.p, sel.item, { dx, dy }, "Move text");
@@ -1293,6 +1320,7 @@ window.addEventListener("keydown", (e) => {
   if (editing || typingField(document.activeElement)) return;
   if (mod && k === "z") { e.preventDefault(); undoRedo(e.shiftKey ? "redo" : "undo"); }
   else if (mod && k === "y" && !isMac) { e.preventDefault(); undoRedo("redo"); }
+  else if (mod && k === "a" && ed) { e.preventDefault(); const p = pages[currentPage()]; if (p && p.data) marqueeSelect(p, [p.x0, p.y0, p.x0 + p.w, p.y0 + p.h], false); }
   else if (mod && k === "c" && !e.shiftKey && sel && sel.kind === "img") { e.preventDefault(); copyImage(); }
   else if (mod && k === "v" && !e.shiftKey && clip && ed) { e.preventDefault(); pasteImage(); }
   else if (mod && k === "d" && sel && sel.kind === "img") { e.preventDefault(); const s = sel; if (copyImage(s, true)) pasteImage(s.p.i); }
@@ -1304,6 +1332,7 @@ window.addEventListener("keydown", (e) => {
   else if ((e.key === "Delete" || e.key === "Backspace") && sel) {
     e.preventDefault();
     const s = sel;
+    if (s.kind === "multi") { multiApply(null, "Delete text"); return; }
     if (s.kind === "img") doOp(s.p, "Delete image", () => ed.deleteImage(s.p.i, s.item), t("Image removed."));
     else if (s.kind === "box") doOp(s.p, "Delete text box", () => ed.removeBox(s.p.i, s.item.id), t("Text box removed."));
     else doOp(s.p, "Delete text", () => ed.deleteRun(s.p.i, s.item), t("Text removed."));
@@ -1557,10 +1586,15 @@ $("#pages").addEventListener("contextmenu", (e) => {
   if (runEl0) {
     const k = [...p.ov.querySelectorAll(".run")].indexOf(runEl0), run = p.data.runs[k];
     if (!run || !run.editable) return;
+    if (sel && sel.kind === "multi" && sel.items.some((o) => o.run === run)) {
+      openMenu(e.clientX, e.clientY, [{ label: t("Delete"), key: "Del", danger: true, fn: () => multiApply(null, "Delete text") }]);
+      return;
+    }
     select({ p, kind: "run", item: run }); runEl0.classList.add("sel");
     items = [
       { label: t("Edit text"), key: "Enter", fn: () => openRunEditor(p, run, runEl0) },
       { label: t("Copy text"), fn: () => navigator.clipboard?.writeText(run.text).then(() => toast(t("Text copied."))) },
+      ...(paragraphOf(p, run) ? [{ label: t("Edit the whole paragraph"), fn: () => openParagraphEditor(p, paragraphOf(p, run)) }] : []),
       "-",
       { label: t("Delete"), key: "Del", danger: true, fn: () => doOp(p, "Delete text", () => ed.deleteRun(p.i, run), t("Text removed.")) },
     ];
@@ -1664,4 +1698,299 @@ function startTour(force) {
   }
   addEventListener("resize", show);
   show();
+}
+
+// =====================================================================
+// Snap guides while dragging (hold Alt to move freely)
+// =====================================================================
+function clearGuides() { document.querySelectorAll(".guide").forEach((g) => g.remove()); }
+function snapMove(p, bb, dx, dy, free, skip = []) {
+  clearGuides();
+  if (free || !p.data) return { dx, dy };
+  const th = 5 / zoom;
+  const xs = [p.x0 + p.w / 2], ys = [p.y0 + p.h / 2];
+  const add = (b) => { xs.push(b[0], b[2], (b[0] + b[2]) / 2); ys.push(b[1], b[3], (b[1] + b[3]) / 2); };
+  for (const r of p.data.runs) if (!skip.includes(r)) add(r.bbox);
+  for (const im of p.data.images) if (!skip.includes(im)) add(im.bbox);
+  for (const b of p.data.boxes || []) if (!skip.includes(b)) add(b.bbox);
+  const best = (vals, cands) => {
+    let m = null;
+    for (const v of vals) for (const c of cands) { const d = c - v; if (Math.abs(d) < th && (!m || Math.abs(d) < Math.abs(m.d))) m = { d, at: c }; }
+    return m;
+  };
+  const mx = best([bb[0] + dx, bb[2] + dx, (bb[0] + bb[2]) / 2 + dx], xs);
+  const my = best([bb[1] + dy, bb[3] + dy, (bb[1] + bb[3]) / 2 + dy], ys);
+  if (mx) { dx += mx.d; const g = el("div", { className: "guide gv" }); g.style.left = (mx.at - p.x0) * zoom + "px"; p.ov.append(g); }
+  if (my) { dy += my.d; const g = el("div", { className: "guide gh" }); g.style.top = (my.at - p.y0) * zoom + "px"; p.ov.append(g); }
+  return { dx, dy };
+}
+
+// =====================================================================
+// Floating format bar next to the selected line (desktop)
+// =====================================================================
+let ftb = null;
+function removeFtb() { if (ftb) { ftb.remove(); ftb = null; } }
+function showFtb(s) {
+  removeFtb();
+  let p, bb, size, color, st, apply;
+  if (s.kind === "run" && s.item.editable) {
+    p = s.p; bb = s.item.bbox; size = s.item.size; color = s.item.color; st = ed.styleOf(s.item);
+    apply = (ch, label) => restyle(p, s.item, ch, label);
+  } else if (s.kind === "box") {
+    p = s.p; bb = s.item.bbox; const m = s.item.meta; size = m.size; color = m.color; st = { bold: !!m.bold, italic: !!m.italic };
+    apply = (ch, label) => boxChange(p, s.item, ch, label);
+  } else if (s.kind === "multi" && s.items.length) {
+    const f = s.items[0]; p = f.p;
+    const same = s.items.filter((o) => o.p === p);
+    bb = [Math.min(...same.map((o) => o.run.bbox[0])), Math.min(...same.map((o) => o.run.bbox[1])), Math.max(...same.map((o) => o.run.bbox[2])), Math.max(...same.map((o) => o.run.bbox[3]))];
+    size = f.run.size; color = f.run.color; st = ed.styleOf(f.run);
+    apply = (ch, label) => multiApply(ch, label);
+  } else return;
+  const sz = el("span", { className: "fsz" }, String(round(size)));
+  const col = el("input", { type: "color", value: cssColor(color), title: t("Text colour"),
+    onchange: () => apply({ color: [1, 3, 5].map((k) => parseInt(col.value.substr(k, 2), 16) / 255) }, "Change colour") });
+  const bar = el("div", { className: "ftb", role: "toolbar", "aria-label": t("Format") },
+    tbtn("−", t("Smaller"), () => apply({ size: Math.max(4, round(size - 1)) }, "Change size")), sz,
+    tbtn("+", t("Bigger"), () => apply({ size: Math.min(200, round(size + 1)) }, "Change size")),
+    el("span", { className: "fsep" }),
+    tbtn("<b>B</b>", t("Bold"), () => apply({ bold: !st.bold }, "Bold"), st.bold),
+    tbtn("<i style='font-family:serif'>I</i>", t("Italic"), () => apply({ italic: !st.italic }, "Italic"), st.italic),
+    el("span", { className: "fsep" }), col);
+  if (s.kind === "run") bar.append(el("span", { className: "fsep" }), tbtn(ico("al"), t("Align left"), () => apply({ align: "left" }, "Align"), (s.item.align || "left") === "left"),
+    tbtn(ico("ac"), t("Centre"), () => apply({ align: "center" }, "Align"), s.item.align === "center"), tbtn(ico("ar"), t("Align right"), () => apply({ align: "right" }, "Align"), s.item.align === "right"));
+  bar.addEventListener("pointerdown", (e) => e.stopPropagation());
+  bar.addEventListener("click", (e) => e.stopPropagation());
+  p.ov.append(bar);
+  const top = (bb[1] - p.y0) * zoom - 46;
+  bar.style.top = (top < 4 ? (bb[3] - p.y0) * zoom + 8 : top) + "px";
+  bar.style.left = Math.max(0, Math.min(p.w * zoom - bar.offsetWidth, (bb[0] - p.x0) * zoom)) + "px";
+  ftb = bar;
+}
+
+// =====================================================================
+// Several lines at once: Shift+click, drag a box around them, Ctrl+A
+// =====================================================================
+function runDiv(p, run) { const k = p.data.runs.indexOf(run); return k < 0 ? null : p.ov.querySelectorAll(".run")[k]; }
+function selectMulti(items) {
+  if (!items.length) { select(null); return; }
+  if (items.length === 1) { const o = items[0]; select({ p: o.p, kind: "run", item: o.run }); runDiv(o.p, o.run)?.classList.add("sel"); return; }
+  select({ kind: "multi", items, p: items[0].p });
+  for (const o of items) runDiv(o.p, o.run)?.classList.add("sel");
+}
+function toggleMulti(p, run) {
+  let items = sel && sel.kind === "multi" ? sel.items.slice() : sel && sel.kind === "run" ? [{ p: sel.p, run: sel.item }] : [];
+  const k = items.findIndex((o) => o.run === run);
+  if (k >= 0) items.splice(k, 1); else items.push({ p, run });
+  selectMulti(items);
+}
+function marqueeSelect(p, r, add) {
+  closeEditor(true);
+  const hit = p.data.runs.filter((x) => x.editable && x.bbox[0] < r[2] && x.bbox[2] > r[0] && x.bbox[1] < r[3] && x.bbox[3] > r[1]).map((run) => ({ p, run }));
+  let items = hit;
+  if (add && sel && sel.kind === "multi") items = sel.items.concat(hit.filter((h) => !sel.items.some((o) => o.run === h.run)));
+  selectMulti(items);
+  if (items.length > 1) toast(t("{n} lines selected. Change them together, drag to move, or press Delete.", { n: items.length }));
+}
+function multiInspector(box, s) {
+  const f = s.items[0], st = ed.styleOf(f.run);
+  box.append(el("h2", {}, t("{n} lines selected", { n: s.items.length })));
+  const famSel = el("select", { title: t("Font"), onchange: () => multiApply({ family: famSel.value }, "Change font") });
+  famSel.append(el("option", { value: "original" }, t("Keep each line's font")),
+    el("option", { value: "Helvetica" }, "Sans (Helvetica)"), el("option", { value: "Times" }, "Serif (Times)"), el("option", { value: "Courier" }, "Mono (Courier)"));
+  const size = el("input", { type: "number", min: 4, max: 200, step: 0.5, value: round(f.run.size), onchange: () => multiApply({ size: Math.max(4, Math.min(200, +size.value || f.run.size)) }, "Change size") });
+  const col = el("input", { type: "color", value: cssColor(f.run.color), onchange: () => multiApply({ color: [1, 3, 5].map((k) => parseInt(col.value.substr(k, 2), 16) / 255) }, "Change colour") });
+  box.append(fld(t("Font"), famSel), el("div", { className: "two" }, fld(t("Size (pt)"), size), fld(t("Colour"), col)),
+    el("div", { className: "tbrow" },
+      tbtn("<b>B</b>", t("Bold"), () => multiApply({ bold: !st.bold }, "Bold"), st.bold),
+      tbtn("<i style='font-family:serif'>I</i>", t("Italic"), () => multiApply({ italic: !st.italic }, "Italic"), st.italic)));
+  const del = btn(t("Delete"), () => multiApply(null, "Delete text")); del.classList.add("danger");
+  box.append(el("div", { className: "tbrow acts" }, btn(t("Clear selection"), () => select(null)), del));
+  box.append(el("p", { className: "muted hint" }, t("Shift+click adds or removes a line. Drag on an empty part of the page to select the lines inside. Arrow keys move them all.")));
+}
+// apply one change (or delete when ch is null) to every selected line, as a single undo step
+async function multiApply(ch, label) {
+  if (!sel || sel.kind !== "multi" || busy) return;
+  closeEditor(true);
+  const items = sel.items.slice();
+  const texts = items.map((o) => o.run.text).join("");
+  if (ch && (needsComplex(texts) || items.some((o) => o.run.rtl))) { try { await ensureComplex(texts); } catch (e) { toast(t("Couldn't load the fonts for this language: {err}", { err: e.message || e })); return; } }
+  busy = true;
+  const targets = [];
+  try {
+    try { ed.doc.beginOperation(label); } catch (_) {}
+    for (const o of items) {
+      if (!ch) { ed.deleteRun(o.p.i, o.run); continue; }
+      const r = o.run, align = r.rtl || r.align === "right" ? "right" : r.align === "center" ? "center" : "left";
+      const c = { ...ch }; if (r.align === "center") c.align = "center";
+      try { ed.restyleRun(o.p.i, r, c); } catch (e1) { ed.restyleRun(o.p.i, r, { ...c, forceFallback: true }); }
+      const b = r.bbox, dx = ch.dx || 0;
+      targets.push({ p: o.p, align, size: ch.size || r.size, y: r.origin[1] + (ch.dy || 0), x: (align === "right" ? b[2] : align === "center" ? (b[0] + b[2]) / 2 : b[0]) + dx });
+    }
+    try { ed.doc.endOperation(); } catch (_) {}
+    ed.afterOp();
+  } catch (e) {
+    try { ed.doc.abandonOperation(); } catch (_) {}
+    ed.abandonOp(); busy = false; console.error(e);
+    toast(t("That edit failed: {err}", { err: e.message || e })); return;
+  }
+  ed.fontInfoCache.clear(); markDirty();
+  const pre = { label, page: items[0].p.i, bbox: items[0].run.bbox, detail: "", n: items.length };
+  select(null);
+  const pgs = [...new Set(items.map((o) => o.p))];
+  for (const p of pgs) await rerender(p);
+  updateUndo(); busy = false;
+  histPush(pre);
+  if (!ch) { toast(t("{n} lines removed.", { n: items.length })); return; }
+  const back = [];
+  for (const tg of targets) { const f = findAt(tg.p, tg); if (f && !back.some((o) => o.run === f.run)) back.push({ p: tg.p, run: f.run }); }
+  selectMulti(back);
+}
+function multiDrag(e, p, d) {
+  const start = ptOf(p, e), Z = zoom, items = sel.items.filter((o) => o.p === p);
+  const bb = [Math.min(...items.map((o) => o.run.bbox[0])), Math.min(...items.map((o) => o.run.bbox[1])), Math.max(...items.map((o) => o.run.bbox[2])), Math.max(...items.map((o) => o.run.bbox[3]))];
+  let ghosts = null, moved = false, dx = 0, dy = 0;
+  d.setPointerCapture(e.pointerId);
+  const move = (ev) => {
+    const pt = ptOf(p, ev);
+    dx = pt[0] - start[0]; dy = pt[1] - start[1];
+    if (!moved && Math.hypot(dx, dy) * Z < 5) return;
+    if (!moved) { moved = true; removeFtb(); ghosts = items.map((o) => makeGhost(p, [o.run.bbox[0] - 1, o.run.bbox[1] - 1, o.run.bbox[2] + 1, o.run.bbox[3] + 1])); }
+    ({ dx, dy } = snapMove(p, bb, dx, dy, ev.altKey, items.map((o) => o.run)));
+    for (const g of ghosts) g.img.style.transform = `translate(${dx * Z}px, ${dy * Z}px)`;
+  };
+  const up = () => {
+    d.removeEventListener("pointermove", move); d.removeEventListener("pointerup", up); d.removeEventListener("pointercancel", up);
+    clearGuides();
+    if (!moved) return;
+    multiApply({ dx, dy }, "Move text").finally(() => ghosts.forEach((g) => g.remove()));
+  };
+  d.addEventListener("pointermove", move); d.addEventListener("pointerup", up); d.addEventListener("pointercancel", up);
+}
+
+// =====================================================================
+// Edit a whole paragraph: the lines re-wrap inside the paragraph's width
+// =====================================================================
+function paragraphOf(p, run) {
+  if (!p.data || !run.editable || run.rtl) return null;
+  const same = (r) => r.editable && !r.rtl && r.fontName === run.fontName && Math.abs(r.size - run.size) < 0.15
+    && cssColor(r.color) === cssColor(run.color) && Math.abs(r.bbox[0] - run.bbox[0]) < run.size * 0.4;
+  const cands = p.data.runs.filter(same).sort((a, b) => a.origin[1] - b.origin[1]);
+  // a paragraph line is the only text on its baseline within the paragraph's width
+  const alone = (r) => !p.data.runs.some((o) => o !== r && Math.abs(o.origin[1] - r.origin[1]) < r.size * 0.4 && o.bbox[0] < r.bbox[2] + r.size * 4 && o.bbox[2] > r.bbox[0]);
+  const k = cands.indexOf(run);
+  if (k < 0 || !alone(run)) return null;
+  const ok = (g) => g > run.size * 0.95 && g < run.size * 2.1;
+  let lo = k, hi = k, gap = null;
+  while (hi + 1 < cands.length) { const g = cands[hi + 1].origin[1] - cands[hi].origin[1]; if (!ok(g) || (gap && Math.abs(g - gap) > gap * 0.15) || !alone(cands[hi + 1])) break; gap = gap || g; hi++; }
+  while (lo > 0) { const g = cands[lo].origin[1] - cands[lo - 1].origin[1]; if (!ok(g) || (gap && Math.abs(g - gap) > gap * 0.15) || !alone(cands[lo - 1])) break; gap = gap || g; lo--; }
+  if (hi === lo) return null;
+  const lines = cands.slice(lo, hi + 1);
+  lines.gap = gap;
+  return lines;
+}
+function openParagraphEditor(p, lines) {
+  closeEditor(true);
+  const r0 = lines[0], Z = zoom, gap = lines.gap;
+  const x0 = Math.min(...lines.map((r) => r.bbox[0])), x1 = Math.max(...lines.map((r) => r.bbox[2]));
+  const text = lines.map((r) => r.text.trim()).reduce((a, b) => (/-$/.test(a) ? a.slice(0, -1) + b : a + " " + b));
+  select({ p, kind: "run", item: r0 });
+  const cover = makeGhost(p, [x0 - 1, lines[0].bbox[1] - 1, x1 + 1, lines[lines.length - 1].bbox[3] + 1]); cover.img.remove();
+  const font = cssFont(r0.fontName);
+  const box = makeBox(p, (x0 - p.x0) * Z, (r0.bbox[1] - p.y0) * Z, r0.size * Z, gap * Z, font, cssColor(r0.color), "rgba(255,255,255,.96)", text);
+  box.classList.add("multi"); box.style.width = (x1 - x0) * Z + 2 + "px";
+  let done = false;
+  const finish = (ok) => {
+    if (done) return; done = true;
+    const nt = (box.innerText || "").replace(/\r/g, "").replace(/\n$/, "");
+    box.remove(); cover.remove(); editing = null;
+    if (ok && nt !== text) commitParagraph(p, lines, nt, x1 - x0);
+  };
+  box.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); finish(true); }
+    else if (e.key === "Escape") { e.preventDefault(); finish(false); }
+    e.stopPropagation();
+  });
+  box.addEventListener("blur", (e) => { if (e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest("#insp,.ftb")) return; setTimeout(() => finish(true), 0); });
+  box.addEventListener("paste", (e) => { e.preventDefault(); document.execCommand("insertText", false, (e.clipboardData.getData("text/plain") || "")); });
+  editing = { box, commit: () => finish(true), cancel: () => finish(false) };
+  focusEnd(box);
+  toast(t("Editing the whole paragraph: the lines re-wrap to fit. Ctrl+Enter or click outside to finish, Esc cancels."), 5000);
+}
+async function commitParagraph(p, lines, text, width) {
+  const r0 = lines[0];
+  if (needsComplex(text)) { try { await ensureComplex(text); } catch (e) { toast(t("Couldn't load the fonts for this language: {err}", { err: e.message || e })); return; } }
+  const orig = ed.measureForRun(p.i, r0, text.replace(/\n/g, " ")).original;
+  const W = (s) => ed.measureForRun(p.i, r0, s, !orig).width;
+  const out = [];
+  for (const para of text.split("\n")) {
+    const words = para.split(/\s+/).filter(Boolean);
+    if (!words.length) { out.push(""); continue; }
+    let line = "";
+    for (const w of words) { const tr = line ? line + " " + w : w; if (line && W(tr) > width + r0.size * 0.3) { out.push(line); line = w; } else line = tr; }
+    out.push(line);
+  }
+  while (out.length > 1 && !out[out.length - 1]) out.pop();
+  const gap = lines.gap, last = lines[lines.length - 1];
+  await doOp(p, "Edit paragraph", () => {
+    const ch = orig ? {} : { forceFallback: true };
+    out.forEach((s, i) => {
+      if (i < lines.length) { if (s !== lines[i].text) ed.restyleRun(p.i, lines[i], { ...ch, text: s, align: "left" }); }
+      else if (s) {
+        const k = i - lines.length + 1;
+        const v = { ...last, text: "", bbox: [last.bbox[0], last.bbox[1] + k * gap, last.bbox[2], last.bbox[3] + k * gap], origin: [last.origin[0], last.origin[1] + k * gap] };
+        ed.restyleRun(p.i, v, { ...ch, text: s, align: "left", virtual: true });
+      }
+    });
+    for (let i = out.length; i < lines.length; i++) ed.deleteRun(p.i, lines[i]);
+    return out.length - lines.length;
+  }, null, (extra) => {
+    toast(extra > 0 ? t("Paragraph updated. It is {n} line(s) longer now; check it doesn't run into what follows.", { n: extra })
+      : orig ? t("Paragraph updated in the original font.") : t("Paragraph updated. Some letters aren't in the file's font, so it uses a similar font."), 5200);
+  });
+}
+
+// =====================================================================
+// Changes list (side panel): every edit, click to jump there, undo back to any point
+// =====================================================================
+let hist = [], hpos = 0;
+const OPNAME = { "Edit text": "Edited text", "Delete text": "Deleted text", "Move text": "Moved text", "Change font": "Changed font", "Change size": "Changed size", "Change colour": "Changed colour", Bold: "Bold", Italic: "Italic", Align: "Alignment",
+  "Add text": "Added text", "Edit text box": "Edited text box", "Delete text box": "Deleted text box", "Move text box": "Moved text box", "Resize text box": "Resized text box",
+  "Add image": "Added image", "Delete image": "Deleted image", "Move image": "Moved image", "Resize image": "Resized image", "Rotate image": "Rotated image", "Nudge image": "Moved image", "Replace image": "Replaced image",
+  "Flip image": "Flipped image", "Image opacity": "Changed opacity", "Bring to front": "Image to front", "Send to back": "Image to back", "Paste image": "Pasted image",
+  "Add page": "Added page", "Delete page": "Deleted page", "Edit paragraph": "Edited paragraph" };
+function histPre(p, label) {
+  const it = sel && sel.item;
+  return { label, page: p.i, bbox: it && it.bbox ? it.bbox.slice() : null, detail: it && typeof it.text === "string" ? it.text : it && it.meta ? it.meta.text : "" };
+}
+function histPush(e) {
+  if (sel && sel.item && sel.item.bbox && (sel.p && sel.p.i === e.page)) e.bbox = sel.item.bbox.slice();
+  hist = hist.slice(0, hpos); hist.push(e); hpos = hist.length; renderHist();
+}
+function histMove(d) { hpos = Math.max(0, Math.min(hist.length, hpos + d)); renderHist(); }
+function renderHist() {
+  const card = $("#hist"); if (!card) return;
+  card.hidden = !hist.length;
+  const ul = card.querySelector("ol"); ul.textContent = "";
+  card.querySelector(".hn").textContent = hpos ? `(${hpos})` : "";
+  hist.forEach((h, i) => {
+    const on = i < hpos;
+    const d = (h.detail || "").trim();
+    const li = el("li", { className: on ? "" : "undone" },
+      el("button", { type: "button", className: "hj", title: t("Show on the page"), onclick: () => jumpTo(h) },
+        el("span", {}, t(OPNAME[h.label] || h.label) + (h.n ? " · " + t("{n} lines", { n: h.n }) : d ? ` “${d.length > 28 ? d.slice(0, 27) + "…" : d}”` : "")),
+        el("small", { className: "muted" }, (h.page !== null && h.page !== undefined ? t("Page {n}", { n: h.page + 1 }) : "") + (on ? "" : " · " + t("undone")))));
+    if (on) li.append(el("button", { type: "button", className: "hu", title: t("Undo this and everything after it"), "aria-label": t("Undo this and everything after it"), onclick: () => undoTo(i) },
+      el("svg", { className: "i", viewBox: "0 0 24 24" })));
+    ul.prepend(li);
+  });
+  ul.querySelectorAll(".hu svg").forEach((s) => (s.innerHTML = '<path d="M9 14L4 9l5-5M4 9h10a6 6 0 010 12h-3"/>'));
+}
+async function undoTo(i) { while (hpos > i) { const before = hpos; await undoRedo("undo"); if (hpos === before) break; } toast(t("Back to before that change. Redo brings it back.")); }
+function jumpTo(h) {
+  const p = pages[h.page]; if (!p) return;
+  if (!h.bbox) { p.el.scrollIntoView({ block: "start", behavior: "smooth" }); return; }
+  const sc = $("#scroller");
+  sc.scrollTo({ top: p.el.offsetTop + (h.bbox[1] - p.y0) * zoom - sc.clientHeight / 3, behavior: "smooth" });
+  const f = el("div", { className: "jumpflash" }); place(f, p, [h.bbox[0] - 3, h.bbox[1] - 3, h.bbox[2] + 3, h.bbox[3] + 3]); p.ov.append(f);
+  setTimeout(() => f.remove(), 1600);
 }
