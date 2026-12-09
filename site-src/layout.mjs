@@ -2,7 +2,9 @@
 import DE from "./i18n/de.mjs";
 import ES from "./i18n/es.mjs";
 import FR from "./i18n/fr.mjs";
-export const SITE = "https://exactpdfedit.com";
+// Canonical host: Vercel serves www and 308-redirects the bare domain to it, so every canonical,
+// hreflang, sitemap and llms.txt URL must use www (a canonical that redirects confuses crawlers).
+export const SITE = "https://www.exactpdfedit.com";
 export const LANGS = ["en", "ar", "tr", "de", "es", "fr"];
 // Languages whose blog is linked in the nav.
 export const BLOG_LANGS = ["en", "ar", "tr", "de", "es", "fr"];

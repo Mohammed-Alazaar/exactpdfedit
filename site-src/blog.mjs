@@ -10,6 +10,7 @@ export { rest } from "./supa.mjs";
 const LOCALE = { en: "en-US", ar: "ar", tr: "tr-TR", de: "de-DE", es: "es-ES", fr: "fr-FR" };
 const fmtDate = (d, lang) => new Date(d).toLocaleDateString(LOCALE[lang], { year: "numeric", month: "long", day: "numeric" });
 const plain = (s) => String(s || "").replace(/<[^>]*>/g, " ");
+const words = (md) => plain(md).split(/\s+/).filter(Boolean).length;
 const minutes = (md) => Math.max(1, Math.round(plain(md).split(/\s+/).filter(Boolean).length / 200));
 
 // Posts are stored as HTML (TinyMCE) or, for older posts, Markdown. Either way the output is sanitized.
@@ -64,7 +65,9 @@ export function renderList(lang, posts, altLangs) {
 </div></section>
 </main>`;
   return head({ lang, title: `${u.blogTitle}`, description: u.blogLede, path: P + "/blog", alt, noindex: !posts.length,
-    jsonld: { "@context": "https://schema.org", "@type": "Blog", name: u.blogTitle, url: SITE + P + "/blog", inLanguage: lang } })
+    jsonld: { "@context": "https://schema.org", "@type": "Blog", name: u.blogTitle, description: u.blogLede, url: SITE + P + "/blog", inLanguage: lang,
+      publisher: { "@type": "Organization", "@id": SITE + "/#org", name: "ExactPDFEdit", url: SITE + "/" },
+      blogPost: posts.slice(0, 50).map((p) => ({ "@type": "BlogPosting", headline: p.title, description: p.description, url: SITE + P + "/blog/" + p.slug, datePublished: p.published_at })) } })
     + header(lang, alt) + body + footer(lang, alt) + tail();
 }
 
@@ -85,10 +88,18 @@ export function renderPost(lang, p, altLangs) {
   <h2 style="margin:56px 0 0;font-size:24px;text-align:center">${esc(u.postCta)}</h2>
   ${dropZone(lang)}
 </main>`;
-  const jsonld = { "@context": "https://schema.org", "@type": "BlogPosting", headline: p.title, description: p.description,
+  const posting = { "@type": "BlogPosting", headline: p.title, description: p.description,
     datePublished: p.published_at, dateModified: p.updated_at || p.published_at, inLanguage: lang, mainEntityOfPage: SITE + path,
-    image: cover || undefined, publisher: { "@type": "Organization", name: "ExactPDFEdit", url: SITE } };
-  return head({ lang, title: `${p.title} | ExactPDFEdit`, description: p.description || p.title, path, alt, jsonld, ogType: "article", image: cover })
+    image: cover || undefined, url: SITE + path, wordCount: words(p.body_md),
+    author: { "@type": "Organization", name: "ExactPDFEdit", url: SITE + "/" },
+    publisher: { "@type": "Organization", "@id": SITE + "/#org", name: "ExactPDFEdit", url: SITE + "/", logo: { "@type": "ImageObject", url: SITE + "/assets/favicon.svg" } },
+    isPartOf: { "@type": "Blog", name: u.blogTitle, url: SITE + P + "/blog" },
+    about: { "@type": "WebApplication", name: "ExactPDFEdit", url: SITE + P + "/", applicationCategory: "BusinessApplication", offers: { "@type": "Offer", price: "0", priceCurrency: "USD" } } };
+  const crumbs = { "@type": "BreadcrumbList", itemListElement: [
+    { "@type": "ListItem", position: 1, name: "ExactPDFEdit", item: SITE + P + "/" },
+    { "@type": "ListItem", position: 2, name: u.blog, item: SITE + P + "/blog" },
+    { "@type": "ListItem", position: 3, name: p.title, item: SITE + path }] };
+  return head({ lang, title: `${p.title} | ExactPDFEdit`, description: p.description || p.title, path, alt, jsonld: { "@context": "https://schema.org", "@graph": [posting, crumbs] }, ogType: "article", image: cover })
     + header(lang, alt) + body + footer(lang, alt) + tail();
 }
 

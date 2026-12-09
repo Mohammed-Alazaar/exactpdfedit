@@ -16,7 +16,15 @@ const CHECK = '<svg class="i" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></sv
 const app = (lang, url, desc) => ({
   "@type": "WebApplication", name: "ExactPDFEdit", url, description: desc, applicationCategory: "BusinessApplication",
   operatingSystem: "Any (web browser)", inLanguage: lang, offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+  isAccessibleForFree: true, browserRequirements: "Requires JavaScript and WebAssembly", publisher: { "@id": SITE + "/#org" },
 });
+// Who runs the site and what it is: lets search engines and AI assistants tie every page to one entity.
+const org = () => ({ "@type": "Organization", "@id": SITE + "/#org", name: "ExactPDFEdit", url: SITE + "/",
+  logo: SITE + "/assets/favicon.svg", email: "hello@exactpdfedit.com" });
+const site = (lang) => ({ "@type": "WebSite", "@id": SITE + "/#website", name: "ExactPDFEdit", url: SITE + "/", inLanguage: LANGS, publisher: { "@id": SITE + "/#org" } });
+const howTo = (name, desc, steps, url) => ({ "@type": "HowTo", name, description: desc, url, totalTime: "PT2M",
+  tool: { "@type": "HowToTool", name: "ExactPDFEdit (free, in the browser)" },
+  step: steps.map(([h, p], i) => ({ "@type": "HowToStep", position: i + 1, name: h, text: p })) });
 const faqLd = (faq) => ({ "@type": "FAQPage", mainEntity: faq.map(([q, a]) => ({ "@type": "Question", name: strip(q), acceptedAnswer: { "@type": "Answer", text: strip(a) } })) });
 
 for (const lang of LANGS) {
@@ -25,7 +33,7 @@ for (const lang of LANGS) {
   {
     const m = homeMeta(lang), alt = alts("/");
     const html = head({ lang, title: m.title, description: m.description, path: P + "/", alt,
-      jsonld: { "@context": "https://schema.org", "@graph": [app(lang, SITE + P + "/", m.description), faqLd(homeFaq(lang))] } })
+      jsonld: { "@context": "https://schema.org", "@graph": [org(), site(lang), app(lang, SITE + P + "/", m.description), faqLd(homeFaq(lang))] } })
       + header(lang, alt) + homeBody(lang, TOOLS) + footer(lang, alt) + tail(demoScript);
     write((lang === "en" ? "" : lang + "/") + "index.html", html);
   }
@@ -76,7 +84,7 @@ for (const lang of LANGS) {
 </section>
 </main>`;
     const jsonld = { "@context": "https://schema.org", "@graph": [
-      app(lang, url, pg.desc), faqLd(pg.faq),
+      app(lang, url, pg.desc), faqLd(pg.faq), howTo(pg.h1, pg.desc, pg.steps, url),
       { "@type": "BreadcrumbList", itemListElement: [{ "@type": "ListItem", position: 1, name: u.home, item: SITE + P + "/" }, { "@type": "ListItem", position: 2, name: t.t[lang], item: url }] },
     ] };
     const html = head({ lang, title: pg.title, description: pg.desc, path: P + "/" + t.slug, alt, jsonld }) + header(lang, alt) + body + footer(lang, alt) + tail();
