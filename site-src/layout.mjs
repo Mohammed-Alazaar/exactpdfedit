@@ -86,6 +86,20 @@ export function langSwitch(lang, alt) {
     `<a href="${esc(alt[l])}" hreflang="${l}" lang="${l}"${l === lang ? ' aria-current="true"' : ""}>${LANG_NAME[l]}</a>`).join("")}</nav>`;
 }
 
+// Link previews (WhatsApp, Facebook, X, LinkedIn...): every page gets the 1200x630 logo card unless it has its own image (blog cover).
+export const OG_IMAGE = SITE + "/assets/og-image.png?v=1";
+export function ogImage(image = "") {
+  const own = !!image, url = image || OG_IMAGE;
+  return `<meta property="og:image" content="${esc(url)}">
+<meta property="og:image:secure_url" content="${esc(url)}">` + (own ? "" : `
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">`) + `
+<meta property="og:image:alt" content="ExactPDFEdit: edit PDF text free, keep the original font">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="${esc(url)}">`;
+}
+
 export function head({ lang, title, description, path, alt, extraHead = "", noindex = false, jsonld = null, ogType = "website", image = "" }) {
   const dir = lang === "ar" ? "rtl" : "ltr";
   const fonts = lang === "ar"
@@ -108,7 +122,7 @@ ${alts}
 <meta property="og:description" content="${esc(description)}">
 <meta property="og:url" content="${SITE}${esc(path)}">
 <meta property="og:locale" content="${{ en: "en_US", ar: "ar_AR", tr: "tr_TR", de: "de_DE", es: "es_ES", fr: "fr_FR" }[lang]}">
-${image ? `<meta property="og:image" content="${esc(image)}">\n<meta name="twitter:card" content="summary_large_image">` : '<meta name="twitter:card" content="summary">'}
+${ogImage(image)}
 <meta name="theme-color" content="#1c1d1f">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
