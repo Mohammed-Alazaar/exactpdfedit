@@ -230,6 +230,8 @@ var EPE_STRINGS = [
 ["Red ink", "حبر أحمر", "Kırmızı mürekkep", "Rote Tinte", "Tinta roja"],
 ["Save to my account", "احفظه في حسابي", "Hesabıma kaydet", "In meinem Konto speichern", "Guardar en mi cuenta"],
 ["Save for next time (sign in)", "احفظه للمرة القادمة (سجّل الدخول)", "Sonraki sefer için kaydet (giriş yapın)", "Für nächstes Mal speichern (Anmeldung)", "Guardar para la próxima vez (inicia sesión)"],
+["Language", "اللغة", "Dil", "Sprache", "Idioma"],
+["Changing the language reloads the editor and closes this PDF. Download or save it first. Continue?", "تغيير اللغة يعيد تحميل المحرّر ويغلق هذا الملف. نزّله أو احفظه أولًا. هل تريد المتابعة؟", "Dili değiştirmek düzenleyiciyi yeniden yükler ve bu PDF'yi kapatır. Önce indirin veya kaydedin. Devam edilsin mi?", "Ein Sprachwechsel lädt den Editor neu und schließt dieses PDF. Laden Sie es vorher herunter oder speichern Sie es. Fortfahren?", "Cambiar el idioma recarga el editor y cierra este PDF. Descárgalo o guárdalo antes. ¿Continuar?"],
 ["Cancel", "إلغاء", "İptal", "Abbrechen", "Cancelar"],
 ["Place signature", "ضع التوقيع", "İmzayı yerleştir", "Unterschrift platzieren", "Colocar firma"],
 ["Your saved signatures", "تواقيعك المحفوظة", "Kayıtlı imzalarınız", "Ihre gespeicherten Unterschriften", "Tus firmas guardadas"],
@@ -331,7 +333,37 @@ var EPE_STRINGS = [
   window.EPE_HOME = L === "en" ? "/" : "/" + L + "/";
 
   // Translate the static text of the page. Runs once, before the page's own scripts.
+  // Language menu (globe + current language) in the header of the editor, account and My files pages.
+  var NAMES = { en: "English", ar: "العربية", tr: "Türkçe", de: "Deutsch", es: "Español" };
+  function langMenu() {
+    var at = document.querySelector("header [data-account]"); if (!at || document.querySelector("details.langmenu")) return;
+    var d = document.createElement("details"); d.className = "langmenu";
+    var here = location.pathname, sp = new URLSearchParams(location.search);
+    var items = LANGS.map(function (l) { sp.set("lang", l); return '<a href="' + here + "?" + sp.toString() + '" hreflang="' + l + '" lang="' + l + '"' + (l === L ? ' aria-current="true"' : "") + ">" + NAMES[l] + "</a>"; }).join("");
+    d.innerHTML = '<summary aria-label="' + T("Language") + ": " + NAMES[L] + '"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></svg><span class="lm-name">' + NAMES[L] + '</span></summary><div class="lm-list" role="list">' + items + "</div>";
+    at.parentNode.insertBefore(d, at);
+    document.addEventListener("click", function (e) {
+      var a = e.target.closest && e.target.closest(".lm-list a");
+      if (a && window.EPE && EPE.hasDoc && EPE.hasDoc() && !confirm(T("Changing the language reloads the editor and closes this PDF. Download or save it first. Continue?"))) { e.preventDefault(); return; }
+      if (!d.contains(e.target)) d.removeAttribute("open");
+    });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape") d.removeAttribute("open"); });
+    if (/^\/editor/.test(location.pathname)) {
+      var c = document.createElement("style");
+      c.textContent = '.langmenu{position:relative}.langmenu summary{list-style:none;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 8px;border-radius:8px;cursor:pointer;color:var(--mute);font-size:14px;font-weight:600}' +
+        '.langmenu summary::-webkit-details-marker{display:none}.langmenu summary:hover,.langmenu[open] summary{color:var(--ink);background:var(--hover,rgba(127,127,127,.15))}.langmenu summary .i{width:18px;height:18px}' +
+        '.lm-list{position:absolute;top:calc(100% + 6px);inset-inline-end:0;z-index:70;min-width:150px;background:var(--bar);border:1px solid var(--line);border-radius:12px;padding:6px;box-shadow:0 12px 32px rgba(0,0,0,.3);display:grid}' +
+        '.lm-list a{padding:10px 12px;border-radius:8px;color:var(--ink);text-decoration:none;font-size:15px}.lm-list a:hover{background:var(--hover,rgba(127,127,127,.15))}.lm-list a[aria-current=true]{color:var(--red);font-weight:600}' +
+        '@media (max-width:1240px){.langmenu .lm-name{display:none}}';
+      document.head.appendChild(c);
+    } else {
+      var c2 = document.createElement("style");
+      c2.textContent = ".top .langmenu{display:block!important}.top .langmenu .lm-name{display:none}.top .langmenu .lm-list{inset-inline-start:auto;inset-inline-end:0}@media (min-width:700px){.top .langmenu .lm-name{display:inline}}";
+      document.head.appendChild(c2);
+    }
+  }
   function page() {
+    if (APP) langMenu();
     if (L === "en") return;
     if (L === "ar" && !document.querySelector("link[data-ar-font]")) {
       var f = document.createElement("link"); f.rel = "stylesheet"; f.setAttribute("data-ar-font", "");

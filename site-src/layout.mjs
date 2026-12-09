@@ -122,10 +122,10 @@ ${extraHead}
 <body>`;
 }
 
-// Compact language menu for narrow screens (the full switcher shows from 1100px up).
+// Language menu in the header: globe + current language, the list opens on click (all screen sizes).
 const SHORT = { en: "EN", ar: "ع", tr: "TR", de: "DE", es: "ES" };
 function langMenu(lang, alt) {
-  return `<details class="langmenu"><summary aria-label="${esc(UI[lang].language)}: ${esc(LANG_NAME[lang])}"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></svg><span>${SHORT[lang]}</span></summary>
+  return `<details class="langmenu"><summary aria-label="${esc(UI[lang].language)}: ${esc(LANG_NAME[lang])}"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></svg><span class="lm-short">${SHORT[lang]}</span><span class="lm-name">${LANG_NAME[lang]}</span><svg class="i lm-caret" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></svg></summary>
     <div class="lm-list" role="list">${LANGS.filter((l) => alt[l]).map((l) => `<a role="listitem" href="${esc(alt[l])}" hreflang="${l}" lang="${l}"${l === lang ? ' aria-current="true"' : ""}>${LANG_NAME[l]}</a>`).join("")}</div></details>`;
 }
 
@@ -151,7 +151,7 @@ export function header(lang, alt) {
       <a href="${P}/#features">${esc(u.features)}</a><a href="${P}/#languages">${esc(u.languages)}</a>${BLOG_LANGS.includes(lang) ? `<a href="${P}/blog">${esc(u.blog)}</a>` : ""}<a href="${P}/#faq">${esc(u.faq)}</a>
     </nav>
     <span class="grow"></span>
-    ${alt ? langSwitch(lang, alt) + langMenu(lang, alt) : ""}
+    ${alt ? langMenu(lang, alt) : ""}
     <div data-account-lite data-l-signin="${esc(u.signin)}" data-l-files="${esc(u.myfiles)}"></div>
     <button class="icon" data-theme-toggle aria-label="${esc(u.light)}" data-l-light="${esc(u.light)}" data-l-dark="${esc(u.dark)}">${ICON_SUN}${ICON_MOON}</button>
     <a class="btn primary" href="/editor"><span class="full">${esc(u.open)}</span><span class="short">${esc(u.openShort)}</span></a>
