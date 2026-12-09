@@ -52,7 +52,20 @@ export function createEngine(mupdf) {
       this.doc.deletePage(i);
     }
     page(i) { return this.doc.loadPage(i); }
-    save() { return this.doc.saveToBuffer("compress").asUint8Array().slice(); }
+    // Writing a PDF straight from the live document breaks MuPDF's undo for every edit made
+    // before the save (undo then moves back without restoring the page). So the whole document
+    // (catalog and everything it points to, plus Info) is copied into a scratch document first,
+    // and that copy is written. The live document is only read.
+    save() {
+      const out = new mupdf.PDFDocument();
+      try {
+        const tr = this.doc.getTrailer(), otr = out.getTrailer();
+        otr.put("Root", out.graftObject(tr.get("Root")));
+        const info = tr.get("Info");
+        if (!info.isNull()) otr.put("Info", out.graftObject(info));
+        return out.saveToBuffer("garbage,compress").asUint8Array().slice();
+      } finally { try { out.destroy(); } catch (_) {} }
+    }
 
     pageSize(i) {
       const b = this.page(i).getBounds();
@@ -772,12 +785,17 @@ export function createEngine(mupdf) {
         });
         if (ok.length === 1) hit = ok[0];
       }
-      if (!hit) return null;
+      if (!hit) {
+        // can't tell which drawing to cut, but if they all draw the same picture, remember it
+        const names = new Set(hits.map((h) => h.cd.name));
+        return names.size === 1 ? { ambiguous: true, ref: hits[0].cd.ref } : null;
+      }
       return { ...hit, streams, datas };
     }
 
     removeImage(pageIndex, img) {
-      const hit = this.findImageXObject(pageIndex, img);
+      const found = this.findImageXObject(pageIndex, img);
+      const hit = found && !found.ambiguous ? found : null;
       if (hit) {
         const data = hit.datas[hit.si];
         const out = new Uint8Array(data.length - (hit.end - hit.at));
@@ -788,7 +806,7 @@ export function createEngine(mupdf) {
       const [x0, y0, x1, y1] = img.bbox;
       const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
       this.redact(pageIndex, [cx - 1, cy - 1, cx + 1, cy + 1], "image");
-      return { ref: null, precise: false };
+      return { ref: found ? found.ref : null, precise: false };
     }
 
     deleteImage(pageIndex, img) { return this.removeImage(pageIndex, img); }
@@ -806,12 +824,21 @@ export function createEngine(mupdf) {
       }
       return key;
     }
+    // Add a picture to the file as a new image object.
+    // MuPDF's own addImage() keeps a cache (picture -> object number) that undo does not clear:
+    // after an undo it can hand back an object that no longer exists, and the image then
+    // disappears from the page and from the saved file. So the image is built in a scratch
+    // document and copied in, which always makes a fresh, valid object.
+    newImageObject(src) {
+      // (copy the bytes: MuPDF takes over the buffer it is given)
+      const image = src instanceof mupdf.Image ? src : new mupdf.Image(src instanceof Uint8Array ? src.slice() : src);
+      const tmp = new mupdf.PDFDocument();
+      try { return this.doc.graftObject(tmp.addImage(image)); }
+      finally { try { tmp.destroy(); } catch (_) {} }
+    }
     addImageXObject(pageObj, src) {
       let ref = src;
-      if (!(src && typeof src.isIndirect === "function" && src.isIndirect())) {
-        const image = src instanceof mupdf.Image ? src : new mupdf.Image(src);
-        ref = this.doc.addImage(image);
-      }
+      if (!(src && typeof src.isIndirect === "function" && src.isIndirect())) ref = this.newImageObject(src);
       const res = ensureDict(this.doc, pageObj, "Resources");
       const xo = ensureDictIn(this.doc, res, "XObject");
       const key = "PEIm" + (++this.counter) + "_" + Date.now() % 100000;
@@ -822,7 +849,7 @@ export function createEngine(mupdf) {
     // Opacity we set earlier on this image (1 if none).
     imageOpacity(pageIndex, img) {
       const hit = this.findImageXObject(pageIndex, img);
-      if (!hit) return 1;
+      if (!hit || hit.ambiguous) return 1;
       const data = hit.datas[hit.si];
       const txt = String.fromCharCode(...data.subarray(Math.max(0, hit.at - 200), hit.at));
       const mm = /\/(PEGS\d+) gs\s+(?:-?[\d.]+\s+){6}cm\s*$/.exec(txt);
@@ -855,6 +882,29 @@ export function createEngine(mupdf) {
       }
       this.placeImage(pageIndex, src, g, opacity, layer);
       return { precise: r.precise, layer };
+    }
+
+    // ---------- copy / paste ----------
+    // What a copied image needs: the picture object already in the file (so pasting does not
+    // store the picture again) and the decoded picture as a fallback.
+    copyImage(pageIndex, img) {
+      let ref = null;
+      try { const f = this.findImageXObject(pageIndex, img); if (f) ref = f.ambiguous ? f.ref : f.cd.ref; } catch (_) {}
+      const image = img.image || null;
+      return { ref, image, w: image ? image.getWidth() : 0, h: image ? image.getHeight() : 0 };
+    }
+    // the stored object may be gone after an undo: only reuse it if it is still that picture
+    validImageRef(ref, w, h) {
+      try {
+        const d = ref.resolve();
+        if (!d.isStream() || d.get("Subtype").asName() !== "Image") return false;
+        return !w || (d.get("Width").asNumber() === w && d.get("Height").asNumber() === h);
+      } catch (_) { return false; }
+    }
+    pasteImage(pageIndex, clip, g, opacity = 1) {
+      const src = clip.ref && this.validImageRef(clip.ref, clip.w, clip.h) ? clip.ref : clip.image;
+      if (!src) throw new Error("The copied image is no longer available.");
+      this.placeImage(pageIndex, src, g, opacity, "front");
     }
 
     addImage(pageIndex, bytes, rect) {

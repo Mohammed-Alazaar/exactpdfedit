@@ -13,6 +13,7 @@ function toast(msg, ms = 3200) {
 const dlCap = (window.claude && window.claude.use) ? window.claude.use("downloads").catch(() => null) : Promise.resolve(null);
 
 let mupdf, Engine, EngineMod, ed = null, fileName = "document.pdf";
+let clip = null; // copied image (see copy / paste images)
 const EPE = (window.EPE = window.EPE || { docId: null });
 let startTool = new URLSearchParams(location.search).get("tool");
 let complexReady = null;
@@ -110,6 +111,7 @@ async function openBytes(bytes, name, docId = null) {
   }
   fileName = name || "document.pdf";
   EPE.docId = docId;
+  setClip(null); // a copied image belongs to the previous file
   $("#drop").classList.add("hide");
   $("#dl").disabled = false;
   closeEditor(false); select(null);
@@ -164,6 +166,8 @@ function buildPages() {
     no.append(t("Page {a} of {b}", { a: i + 1, b: n }));
     const addb = document.createElement("button"); addb.textContent = t("+ Page after"); addb.title = t("Insert a blank page after this one");
     addb.onclick = () => addPageAfter(i); no.append(addb);
+    const pb = document.createElement("button"); pb.className = "pastebtn"; pb.textContent = t("Paste image here"); pb.title = t("Paste the copied image on this page");
+    pb.onclick = () => pasteImage(i); no.append(pb);
     if (n > 1) { const delb = document.createElement("button"); delb.textContent = t("Delete page"); delb.title = t("Delete this page (Undo brings it back)"); delb.onclick = () => removePage(i); no.append(delb); }
     const canvas = document.createElement("canvas");
     const ov = document.createElement("div"); ov.className = "ov";
@@ -382,6 +386,10 @@ function imageInspector(box, s) {
       tbtn(ico("up") + "<span>" + t("Front") + "</span>", t("Bring to front (above text)"), () => apply(g, "Bring to front", { layer: "front" })),
       tbtn(ico("dn") + "<span>" + t("Back") + "</span>", t("Send to back (behind text)"), () => apply(g, "Send to back", { layer: "back" }))),
   );
+  box.append(el("div", { className: "tbrow acts" },
+    btn(t("Copy"), () => copyImage(s)),
+    btn(t("Duplicate"), () => { if (copyImage(s, true)) pasteImage(p.i); }),
+    ...(clip ? [btn(t("Paste"), () => pasteImage(p.i))] : [])));
   const rb = el("label", { className: "btn bordered" }, t("Replace image…"), rep);
   const del = btn(t("Delete"), () => doOp(p, "Delete image", () => ed.deleteImage(p.i, img), t("Image removed.")));
   del.classList.add("danger");
@@ -789,6 +797,7 @@ function setMode(m) {
   closeEditor(true);
   mode = m;
   document.body.className = "mode-" + m;
+  if (clip) document.body.classList.add("has-clip");
   $("#tEdit").classList.toggle("on", m === "edit");
   $("#tText").classList.toggle("on", m === "addtext");
   $("#tImg").classList.toggle("on", m === "addimage");
@@ -1138,6 +1147,42 @@ $("#dl").onclick = async () => {
   window.dispatchEvent(new Event("epe-downloaded"));
 };
 
+// ---------- copy / paste images ----------
+function setClip(c) { clip = c; document.body.classList.toggle("has-clip", !!c); }
+function copyImage(s = sel, quiet = false) {
+  if (!ed || !s || s.kind !== "img") return false;
+  let c;
+  try { c = ed.copyImage(s.p.i, s.item); } catch (e) { toast(t("That edit failed: {err}", { err: e.message || e })); return false; }
+  if (!c.ref && !c.image) { toast(t("This image can't be copied.")); return false; }
+  setClip({ ...c, g: { ...s.item.geom }, opacity: s.opacity !== undefined ? s.opacity : 1, page: s.p.i });
+  if (!quiet) toast(t("Image copied. Press {k} or use Paste image on any page.", { k: MOD + "V" }), 4500);
+  if (!quiet && sel === s) select(s); // show the Paste button
+  return true;
+}
+async function pasteImage(pageIdx) {
+  if (!clip || !ed || busy) return;
+  closeEditor(true);
+  const p = pages[pageIdx !== undefined ? pageIdx : currentPage()];
+  if (!p) return;
+  const g = { ...clip.g };
+  // same page: shift it a little so the copy doesn't hide the original; keep it on the page
+  if (p.i === clip.page) { g.cx += 14; g.cy += 14; }
+  const mx = Math.min(g.w / 2, p.w / 2), my = Math.min(g.h / 2, p.h / 2);
+  g.cx = Math.max(p.x0 + mx, Math.min(p.x0 + p.w - mx, g.cx));
+  g.cy = Math.max(p.y0 + my, Math.min(p.y0 + p.h - my, g.cy));
+  busy = true;
+  await doOp(p, "Paste image", () => ed.pasteImage(p.i, clip, g, clip.opacity), t("Image pasted."), () => {
+    clip.g = g; clip.page = p.i; // pasting again cascades
+    let best = null, bd = 1e9;
+    for (const im of p.data.images) {
+      const d = Math.hypot(im.geom.cx - g.cx, im.geom.cy - g.cy) + Math.abs(im.geom.w - g.w) + Math.abs(im.geom.h - g.h);
+      if (d < bd) { bd = d; best = im; }
+    }
+    if (best && bd < 6) select({ p, kind: "img", item: best, opacity: clip.opacity });
+  });
+  busy = false;
+}
+
 // move the selection by a few points (arrow keys, and the arrow buttons in the panel)
 function nudge(dx, dy) {
   if (!sel) return;
@@ -1228,6 +1273,9 @@ window.addEventListener("keydown", (e) => {
   if (editing || typingField(document.activeElement)) return;
   if (mod && k === "z") { e.preventDefault(); undoRedo(e.shiftKey ? "redo" : "undo"); }
   else if (mod && k === "y" && !isMac) { e.preventDefault(); undoRedo("redo"); }
+  else if (mod && k === "c" && !e.shiftKey && sel && sel.kind === "img") { e.preventDefault(); copyImage(); }
+  else if (mod && k === "v" && !e.shiftKey && clip && ed) { e.preventDefault(); pasteImage(); }
+  else if (mod && k === "d" && sel && sel.kind === "img") { e.preventDefault(); const s = sel; if (copyImage(s, true)) pasteImage(s.p.i); }
   else if (/^Arrow/.test(e.key) && sel && !mod) {
     e.preventDefault();
     const st = e.shiftKey ? 10 : 1;
