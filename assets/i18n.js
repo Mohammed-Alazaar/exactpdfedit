@@ -310,6 +310,9 @@ var EPE_STRINGS = [
 ["Legal", "قانوني", "Yasal", "Rechtliches", "Legal", "Mentions légales"],
 ["Open-source licenses", "تراخيص المصادر المفتوحة", "Açık kaynak lisansları", "Open-Source-Lizenzen", "Licencias de código abierto", "Licences open source"],
 ["Contact", "تواصل معنا", "İletişim", "Kontakt", "Contacto", "Contact"],
+["All rights reserved.", "جميع الحقوق محفوظة.", "Tüm hakları saklıdır.", "Alle Rechte vorbehalten.", "Todos los derechos reservados.", "Tous droits réservés."],
+["Developed by", "تطوير", "Geliştirici:", "Entwickelt von", "Desarrollado por", "Développé par"],
+["Legal notice", "البيانات القانونية", "Künye", "Impressum", "Aviso legal", "Mentions légales"],
 ["Free PDF text editing in your browser.", "تعديل نصوص PDF مجانًا في متصفحك.", "Tarayıcınızda ücretsiz PDF metin düzenleme.", "Kostenlose PDF-Textbearbeitung im Browser.", "Edición de texto PDF gratis en tu navegador.", "Modification de texte PDF gratuite dans votre navigateur."],
 ];
 /* ExactPDFEdit interface language for the editor, account and My files pages.
