@@ -78,7 +78,7 @@ UI.de = DE.ui;
 UI.es = ES.ui;
 UI.fr = FR.ui;
 // Company that develops and operates the site (footer credit, imprint, schema). Legal details live in /imprint.
-export const COMPANY = { name: "TechParadice", url: "https://www.techparadice.com" };
+export const COMPANY = { name: "TechParadice", legalName: "TechParadice Ltd. Şti.", url: "https://www.techparadice.com" };
 const CREDIT = {
   en: { rights: "All rights reserved.", devBy: "Developed by", imprint: "Legal notice" },
   ar: { rights: "جميع الحقوق محفوظة.", devBy: "تطوير", imprint: "البيانات القانونية" },

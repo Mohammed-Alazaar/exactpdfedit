@@ -87,13 +87,13 @@ export default [
  {
   "path": "/imprint",
   "lang": "en",
-  "hash": "b909dfaf4927",
+  "hash": "278978fbe1a9",
   "lastmod": "2026-12-09"
  },
  {
   "path": "/",
   "lang": "en",
-  "hash": "027a4fe12f5d",
+  "hash": "7715f0f9a957",
   "lastmod": "2026-12-09"
  },
  {
@@ -105,7 +105,7 @@ export default [
  {
   "path": "/privacy",
   "lang": "en",
-  "hash": "b9d64ceaa899",
+  "hash": "cd1f8b5f31aa",
   "lastmod": "2026-12-09"
  },
  {
@@ -117,7 +117,7 @@ export default [
  {
   "path": "/terms",
   "lang": "en",
-  "hash": "e33d2d7d236c",
+  "hash": "74d0a9ab9653",
   "lastmod": "2026-12-09"
  },
  {
@@ -201,7 +201,7 @@ export default [
  {
   "path": "/ar/",
   "lang": "ar",
-  "hash": "419265b68450",
+  "hash": "52fbb332a6f4",
   "lastmod": "2026-12-09"
  },
  {
@@ -291,7 +291,7 @@ export default [
  {
   "path": "/tr/",
   "lang": "tr",
-  "hash": "9732cbba0aec",
+  "hash": "54fea39718c0",
   "lastmod": "2026-12-09"
  },
  {
@@ -381,7 +381,7 @@ export default [
  {
   "path": "/de/",
   "lang": "de",
-  "hash": "9a818ba63190",
+  "hash": "79b6ed2854c3",
   "lastmod": "2026-12-09"
  },
  {
@@ -471,7 +471,7 @@ export default [
  {
   "path": "/es/",
   "lang": "es",
-  "hash": "4e5140a196bd",
+  "hash": "2e1f0b69c15f",
   "lastmod": "2026-12-09"
  },
  {
@@ -561,7 +561,7 @@ export default [
  {
   "path": "/fr/",
   "lang": "fr",
-  "hash": "6aa96f3cadcb",
+  "hash": "88250648ec27",
   "lastmod": "2026-12-09"
  },
  {
