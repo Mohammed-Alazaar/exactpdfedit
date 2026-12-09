@@ -97,18 +97,45 @@ async function users(pane) {
 }
 
 async function posts(pane) {
-  const id = new URLSearchParams(location.search).get("post");
-  if (id) return editPost(pane, id === "new" ? null : id);
+  const sp = new URLSearchParams(location.search);
+  const id = sp.get("post"), slug = sp.get("article");
+  if (id && id !== "new") return editPost(pane, id);
+  if (id === "new" || slug) return editArticle(pane, slug, sp.get("lang") || "en");
   pane.innerHTML = `<p class="muted">Loading…</p>`;
   const { data, error } = await sb.from("posts").select("id,lang,slug,title,status,published_at,updated_at").order("updated_at", { ascending: false });
   if (error) return fail(pane, error);
-  pane.innerHTML = `<div class="toolbar"><button class="btn primary" id="new">New post</button><span class="muted">Translations share the same slug in each language.</span></div>
-    ${data.length ? `<table class="atable stack"><thead><tr><th>Title</th><th>Language</th><th>Status</th><th>Updated</th><th></th></tr></thead><tbody>${data.map((p) => `
-      <tr><td data-l="Title"><a href="?post=${p.id}#posts" style="color:var(--ink)"><b>${esc(p.title)}</b></a><div class="muted" style="font-size:13px">/${p.lang === "en" ? "" : p.lang + "/"}blog/${esc(p.slug)}</div></td>
-      <td data-l="Language">${LANGS[p.lang]}</td><td data-l="Status"><span class="pill-s ${p.status === "published" ? "pub" : ""}">${p.status}</span></td><td data-l="Updated">${fmtDate(p.updated_at)}</td>
-      <td data-l="" style="text-align:end"><a class="btn sm" href="?post=${p.id}#posts">Edit</a> ${p.status === "published" ? `<a class="btn sm" href="/${p.lang === "en" ? "" : p.lang + "/"}blog/${esc(p.slug)}" target="_blank" rel="noopener">View</a>` : ""}</td></tr>`).join("")}</tbody></table>`
+  // One row per article: translations share a slug.
+  const arts = new Map();
+  for (const p of data) { if (!arts.has(p.slug)) arts.set(p.slug, {}); arts.get(p.slug)[p.lang] = p; }
+  const rows = [...arts.entries()].map(([slug, v]) => {
+    const main = v.en || v[Object.keys(LANGS).find((l) => v[l])];
+    const updated = Object.values(v).map((p) => p.updated_at).sort().pop();
+    return { slug, v, main, updated };
+  }).sort((a, b) => (a.updated < b.updated ? 1 : -1));
+  const pill = (slug, l, p) => p
+    ? `<a class="lp ${p.status === "published" ? "pub" : "draft"}" href="?article=${encodeURIComponent(slug)}&lang=${l}#posts" title="${LANGS[l]}: ${p.status === "published" ? "Published" : "Draft"}">${l.toUpperCase()} <small>${p.status === "published" ? "Published" : "Draft"}</small></a>`
+    : `<a class="lp none" href="?article=${encodeURIComponent(slug)}&lang=${l}#posts" title="${LANGS[l]}: not written yet. Click to write it.">${l.toUpperCase()} <small>+ Add</small></a>`;
+  pane.innerHTML = `<div class="toolbar"><button class="btn primary" id="new">New post</button><span class="muted">${rows.length} article${rows.length === 1 ? "" : "s"}. Each article has one version per language.</span></div>
+    ${rows.length ? `<table class="atable stack arts"><thead><tr><th>Article</th><th>Languages</th><th>Updated</th><th></th></tr></thead><tbody>${rows.map((r) => `
+      <tr><td data-l="Article"><a href="?article=${encodeURIComponent(r.slug)}&lang=en#posts" style="color:var(--ink)"><b>${esc(r.main.title)}</b></a><div class="muted" style="font-size:13px" dir="ltr">/blog/${esc(r.slug)}</div></td>
+      <td data-l="Languages"><div class="lps">${Object.keys(LANGS).map((l) => pill(r.slug, l, r.v[l])).join("")}</div></td>
+      <td data-l="Updated">${fmtDate(r.updated)}</td>
+      <td data-l="" style="text-align:end;white-space:nowrap"><a class="btn sm primary" href="?article=${encodeURIComponent(r.slug)}&lang=en#posts">Edit</a> ${r.main.status === "published" ? `<a class="btn sm" href="/${r.main.lang === "en" ? "" : r.main.lang + "/"}blog/${esc(r.slug)}" target="_blank" rel="noopener">View</a>` : ""}</td></tr>`).join("")}</tbody></table>`
       : `<div class="empty"><p>No posts yet. Write the first one.</p></div>`}`;
   pane.querySelector("#new").onclick = () => { location.search = "?post=new"; };
+}
+
+// Edit one language version of an article. The dropdown at the top switches between its languages.
+async function editArticle(pane, slug, lang) {
+  if (!LANGS[lang]) lang = "en";
+  let versions = [];
+  if (slug) {
+    const { data, error } = await sb.from("posts").select("id,lang,status").eq("slug", slug);
+    if (error) return fail(pane, error);
+    versions = data;
+  }
+  const cur = versions.find((v) => v.lang === lang);
+  return editPost(pane, cur ? cur.id : null, { slug, lang, versions });
 }
 
 async function uploadImage(file) {
@@ -165,25 +192,34 @@ async function startEditor(ta, dir, say) {
   return activeEditor;
 }
 
-async function editPost(pane, id) {
-  let p = { lang: "en", slug: "", title: "", description: "", cover_url: "", body_md: "", status: "draft", published_at: null };
+async function editPost(pane, id, art = null) {
+  let p = { lang: art?.lang || "en", slug: art?.slug || "", title: "", description: "", cover_url: "", body_md: "", status: "draft", published_at: null };
   if (id) {
     const { data, error } = await sb.from("posts").select("*").eq("id", id).maybeSingle();
     if (error || !data) return fail(pane, error || "Post not found.");
     p = data;
   }
+  if (!art) { // old ?post=<id> links: load the article's other versions for the dropdown
+    const v = p.slug ? (await sb.from("posts").select("id,lang,status").eq("slug", p.slug)).data || [] : [];
+    art = { slug: p.slug, lang: p.lang, versions: v };
+  }
+  const isNewArticle = !art.slug;
+  const vOf = (l) => art.versions.find((v) => v.lang === l);
+  const langOpts = Object.entries(LANGS).map(([k, v]) => { const x = vOf(k); return `<option value="${k}"${p.lang === k ? " selected" : ""}>${v} · ${x ? (x.status === "published" ? "Published" : "Draft") : isNewArticle ? "new" : "not written yet"}</option>`; }).join("");
   let slugTouched = !!p.slug;
-  pane.innerHTML = `<p><a href="/admin#posts" class="af-link">← All posts</a></p>
+  pane.innerHTML = `<div class="art-head"><a href="/admin#posts" class="af-link">← All posts</a>
+    <label class="art-lang">Language <select id="artLang">${langOpts}</select></label>
+    ${!id && !isNewArticle ? `<span class="muted">This language isn't written yet. Fill it in and save to add it.</span>` : ""}</div>
   <form class="pf" novalidate>
     <div class="main">
       <label>Title <input name="title" maxlength="200" required value="${esc(p.title)}"></label>
-      <label>Slug (the address) <input name="slug" maxlength="120" pattern="[a-z0-9]+(-[a-z0-9]+)*" value="${esc(p.slug)}" dir="ltr"><span class="count">Lowercase English letters, numbers and dashes. Use the same slug for the Arabic and Turkish translation.</span></label>
+      <label>Slug (the address) <input name="slug" maxlength="120" pattern="[a-z0-9]+(-[a-z0-9]+)*" value="${esc(p.slug)}" dir="ltr"${!isNewArticle && art.versions.length > (id ? 1 : 0) ? " readonly" : ""}><span class="count">Lowercase English letters, numbers and dashes. Use the same slug for the Arabic and Turkish translation.</span></label>
       <label>Description (shown in Google, ~155 characters) <textarea name="description" maxlength="300" style="min-height:80px;font-family:inherit">${esc(p.description)}</textarea><span class="count" id="dc"></span></label>
       <label for="body-ed">Post</label>
       <textarea id="body-ed" name="body_md"></textarea>
     </div>
     <div class="side">
-      <label>Language <select name="lang">${Object.entries(LANGS).map(([k, v]) => `<option value="${k}"${p.lang === k ? " selected" : ""}>${v}</option>`).join("")}</select></label>
+      <input type="hidden" name="lang" value="${p.lang}">
       <label>Status <select name="status"><option value="draft"${p.status === "draft" ? " selected" : ""}>Draft (hidden)</option><option value="published"${p.status === "published" ? " selected" : ""}>Published</option></select></label>
       <label>Cover image <div class="cover-prev" id="cp"${p.cover_url ? ` style="background-image:url('${esc(p.cover_url)}')"` : ""}>${p.cover_url ? "" : "No cover"}</div>
         <input type="file" accept="image/*" data-cover></label>
@@ -204,12 +240,23 @@ async function editPost(pane, id) {
   const startHtml = isHtml(p.body_md) ? p.body_md : (window.marked && p.body_md ? window.marked.parse(p.body_md) : "");
   ta.value = startHtml;
   const ed = await startEditor(ta, f.lang.value === "ar" ? "rtl" : "ltr", say);
-  f.lang.onchange = () => {
+  const setDir = () => {
     const d = f.lang.value === "ar" ? "rtl" : "ltr";
     ta.dir = f.title.dir = f.description.dir = d;
     if (ed) { ed.getBody().dir = d; ed.getBody().style.textAlign = ""; }
   };
-  f.lang.onchange();
+  setDir();
+  let dirty = false;
+  f.addEventListener("input", () => { dirty = true; });
+  if (ed) ed.on("change input", () => { dirty = true; });
+  const sel = pane.querySelector("#artLang");
+  sel.onchange = () => {
+    const l = sel.value;
+    if (isNewArticle && !id) { f.lang.value = l; setDir(); return; } // nothing saved yet: just pick the language
+    if (dirty && !confirm("You have unsaved changes in this language. Switch anyway?")) { sel.value = f.lang.value; return; }
+    location.search = `?article=${encodeURIComponent(art.slug || f.slug.value.trim())}&lang=${l}`;
+    location.hash = "posts";
+  };
   const bodyHtml = () => (ed ? ed.getContent() : ta.value);
   pane.querySelector("[data-cover]").onchange = async (e) => {
     const file = e.target.files[0]; if (!file) return; say("Uploading cover…", "");
@@ -236,7 +283,9 @@ async function editPost(pane, id) {
     if (error) return say(/duplicate key|unique/i.test(error.message) ? "A post with this slug already exists in this language." : niceError(error));
     p = data;
     say(row.status === "published" ? "Saved and published. It can take up to 5 minutes to appear on the blog." : "Saved as draft.", "ok");
-    if (!id) history.replaceState(null, "", "?post=" + data.id + "#posts"), (id = data.id);
+    dirty = false;
+    if (!id) { id = data.id; history.replaceState(null, "", `?article=${encodeURIComponent(data.slug)}&lang=${data.lang}#posts`); art.slug = data.slug; art.versions.push({ id: data.id, lang: data.lang, status: data.status }); }
+    const o = sel.querySelector(`option[value="${data.lang}"]`); if (o) o.textContent = `${LANGS[data.lang]} · ${data.status === "published" ? "Published" : "Draft"}`;
   };
 }
 

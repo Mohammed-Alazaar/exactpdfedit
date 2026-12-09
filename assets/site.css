@@ -372,3 +372,14 @@ footer a{overflow-wrap:anywhere}
 .wl-n{margin:10px 0 0;font-size:13px;color:var(--mute)}
 @media (max-width:520px){.wl{inset-inline:12px;bottom:12px;width:auto;padding:16px 16px 14px}.wl ul{font-size:14px}.wl h2{font-size:18px}}
 @media (prefers-reduced-motion:reduce){.wl{transition:none}}
+/* admin: one row per article, a pill per language */
+.lps{display:flex;flex-wrap:wrap;gap:6px}
+.lp{display:inline-flex;align-items:baseline;gap:5px;font-size:12px;font-weight:700;padding:4px 9px;border-radius:999px;text-decoration:none;border:1px solid var(--line);color:var(--ink);background:var(--band)}
+.lp small{font-weight:500;font-size:11px}
+.lp.pub{background:light-dark(#e5f4ea,#1d3a28);color:light-dark(#1f7a46,#6fd39b);border-color:transparent}
+.lp.draft{background:light-dark(#fff4dc,#3a3020);color:light-dark(#8a5a00,#f0c674);border-color:transparent}
+.lp.none{color:var(--mute);border-style:dashed;background:none}
+.lp:hover{filter:brightness(1.1)}
+.art-head{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;margin:0 0 18px}
+.art-lang{display:flex;align-items:center;gap:8px;font-weight:600}
+.art-lang select{min-height:40px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--bar);color:var(--ink);font:inherit;font-weight:500}
