@@ -67,6 +67,68 @@ export function createEngine(mupdf) {
       } finally { try { out.destroy(); } catch (_) {} }
     }
 
+    // ---------- page tools ----------
+    // order: [{i, rot}] in the new order; pages left out are removed; rot = degrees to add
+    organize(order) {
+      for (const o of order) {
+        if (!o.rot) continue;
+        const obj = this.page(o.i).getObject();
+        let cur = 0;
+        try { const r = obj.getInheritable ? obj.getInheritable("Rotate") : obj.get("Rotate"); if (r.isNumber()) cur = r.asNumber(); } catch (_) {}
+        obj.put("Rotate", (((cur + o.rot) % 360) + 360) % 360);
+      }
+      const idx = order.map((o) => o.i);
+      if (idx.length !== this.pageCount() || idx.some((v, k) => v !== k)) this.doc.rearrangePages(idx);
+    }
+    // a new PDF with only these pages (the live document is only read)
+    extractPages(list) {
+      const out = new mupdf.PDFDocument();
+      try {
+        const gm = out.newGraftMap();
+        list.forEach((o, k) => {
+          gm.graftPage(-1, this.doc, o.i);
+          if (o.rot) {
+            const obj = out.findPage(k);
+            const r = obj.getInheritable ? obj.getInheritable("Rotate") : obj.get("Rotate");
+            obj.put("Rotate", ((((r.isNumber() ? r.asNumber() : 0) + o.rot) % 360) + 360) % 360);
+          }
+        });
+        return out.saveToBuffer("garbage,compress").asUint8Array().slice();
+      } finally { try { out.destroy(); } catch (_) {} }
+    }
+    // insert every page of another PDF at position `at`; returns the position after them
+    mergeFrom(bytes, at) {
+      const src = new mupdf.PDFDocument(bytes.slice());
+      try {
+        if (src.needsPassword && src.needsPassword()) throw new Error("One of the files is password protected.");
+        const gm = this.doc.newGraftMap();
+        const n = src.countPages();
+        for (let k = 0; k < n; k++) gm.graftPage(at + k, src, k);
+        return at + n;
+      } finally { try { src.destroy(); } catch (_) {} }
+    }
+    addPageNumbers(list, o) {
+      const total = o.total + o.start - 1;
+      for (const i of list) {
+        const s = this.pageSize(i), m = o.margin, size = o.size;
+        const text = o.fmt.replace("{n}", String(i + o.start)).replace("{total}", String(total));
+        const align = o.pos[1] === "l" ? "left" : o.pos[1] === "r" ? "right" : "center";
+        const y = o.pos[0] === "t" ? s.y0 + m - size * 0.9 : s.y0 + s.h - m - size * 0.2;
+        this.writeBox(i, { x: s.x0 + m, y, w: s.w - 2 * m, size, color: o.color, family: "Helvetica", align, text });
+      }
+    }
+    // one picture object, placed (see-through, turned) in the middle of each listed page
+    addWatermark(list, png, ratio, o) {
+      const ref = this.newImageObject(png);
+      const a = (o.angle || 0) * Math.PI / 180;
+      for (const i of list) {
+        const s = this.pageSize(i);
+        const span = a ? Math.min(Math.hypot(s.w, s.h), s.w / Math.abs(Math.cos(a)), s.h / Math.abs(Math.sin(a))) : s.w;
+        const w = span * o.scale, h = w / ratio;
+        this.placeImage(i, ref, { cx: s.x0 + s.w / 2, cy: s.y0 + s.h / 2, w, h, angle: -a, flip: 1 }, o.opacity, o.layer || "front");
+      }
+    }
+
     pageSize(i) {
       const b = this.page(i).getBounds();
       return { w: b[2] - b[0], h: b[3] - b[1], x0: b[0], y0: b[1] };
