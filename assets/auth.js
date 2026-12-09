@@ -13,12 +13,16 @@ export const T = (s, v) => (window.EPE_T ? window.EPE_T(s, v) : s.replace(/\{(\w
 
 let current = null;
 const listeners = new Set();
-export function onUser(fn) { listeners.add(fn); fn(current); return () => listeners.delete(fn); }
+// Listeners first hear from us once Supabase has restored the saved session, so a signed-in
+// person never sees a "signed out" screen (like the sign-in form) for a moment on page load.
+let ready = false;
+export function onUser(fn) { listeners.add(fn); if (ready) fn(current); return () => listeners.delete(fn); }
 export const user = () => current;
 
 if (sb) {
   sb.auth.onAuthStateChange((event, session) => {
     current = session?.user || null;
+    ready = true;
     // run outside the auth callback: Supabase calls made inside it can deadlock
     setTimeout(() => { for (const fn of listeners) fn(current, event); }, 0);
   });
