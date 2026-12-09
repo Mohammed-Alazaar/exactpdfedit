@@ -75,7 +75,7 @@ export default [
  {
   "path": "/editor",
   "lang": "en",
-  "hash": "19a00ae55857",
+  "hash": "cdd85a6b5726",
   "lastmod": "2026-12-09"
  },
  {
@@ -93,13 +93,13 @@ export default [
  {
   "path": "/licenses",
   "lang": "en",
-  "hash": "a92c6909b837",
+  "hash": "2d08734a583e",
   "lastmod": "2026-12-09"
  },
  {
   "path": "/privacy",
   "lang": "en",
-  "hash": "630fc2202984",
+  "hash": "79436149efd7",
   "lastmod": "2026-12-09"
  },
  {
@@ -111,7 +111,7 @@ export default [
  {
   "path": "/terms",
   "lang": "en",
-  "hash": "384fce05c2ea",
+  "hash": "763cf77707b6",
   "lastmod": "2026-12-09"
  },
  {
