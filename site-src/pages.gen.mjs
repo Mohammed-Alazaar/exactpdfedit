@@ -75,7 +75,7 @@ export default [
  {
   "path": "/editor",
   "lang": "en",
-  "hash": "ecc39f424845",
+  "hash": "1bfbd3fb9841",
   "lastmod": "2026-12-09"
  },
  {
