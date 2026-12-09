@@ -297,91 +297,91 @@ export default [
  {
   "path": "/de/add-image-to-pdf",
   "lang": "de",
-  "hash": "dad81a0888dd",
+  "hash": "ed4f1d035734",
   "lastmod": "2026-12-09"
  },
  {
   "path": "/de/add-stamp-to-pdf",
   "lang": "de",
-  "hash": "b8c1a8f157bf",
+  "hash": "33a2a175912e",
   "lastmod": "2026-12-09"
  },
  {
   "path": "/de/add-text-to-pdf",
   "lang": "de",
-  "hash": "d4f34baff317",
+  "hash": "c4db40443dbe",
   "lastmod": "2026-12-09"
  },
  {
   "path": "/de/add-watermark-to-pdf",
   "lang": "de",
-  "hash": "0c3071301a0c",
+  "hash": "e64f9b00f097",
   "lastmod": "2026-12-09"
  },
  {
   "path": "/de/change-font-in-pdf",
   "lang": "de",
-  "hash": "d87371ed40c5",
+  "hash": "e642b6dc7f0c",
   "lastmod": "2026-12-09"
  },
  {
   "path": "/de/delete-pages-from-pdf",
   "lang": "de",
-  "hash": "b5a736c0b114",
+  "hash": "bf1fdc88a5df",
   "lastmod": "2026-12-09"
  },
  {
   "path": "/de/delete-text-from-pdf",
   "lang": "de",
-  "hash": "22e30c81bdf4",
+  "hash": "f5760be279af",
   "lastmod": "2026-12-09"
  },
  {
   "path": "/de/edit-arabic-pdf",
   "lang": "de",
-  "hash": "cce008499848",
+  "hash": "2e822228f788",
   "lastmod": "2026-12-09"
  },
  {
   "path": "/de/edit-images-in-pdf",
   "lang": "de",
-  "hash": "69b42c8dec6f",
+  "hash": "07a485220225",
   "lastmod": "2026-12-09"
  },
  {
   "path": "/de/edit-pdf-without-adobe",
   "lang": "de",
-  "hash": "399e8a08c8ed",
+  "hash": "6659e4233955",
   "lastmod": "2026-12-09"
  },
  {
   "path": "/de/edit-text-in-pdf",
   "lang": "de",
-  "hash": "3558536040b1",
+  "hash": "54dd80c984c1",
   "lastmod": "2026-12-09"
  },
  {
   "path": "/de/edit-turkish-pdf",
   "lang": "de",
-  "hash": "7d397b6fd121",
+  "hash": "0fd14d909b5b",
   "lastmod": "2026-12-09"
  },
  {
   "path": "/de/fill-pdf-form",
   "lang": "de",
-  "hash": "dd5ea840b8bb",
+  "hash": "ad9b11b9f7ed",
   "lastmod": "2026-12-09"
  },
  {
   "path": "/de/",
   "lang": "de",
-  "hash": "056b6808ab78",
+  "hash": "8799f1b44c5b",
   "lastmod": "2026-12-09"
  },
  {
   "path": "/de/sign-pdf",
   "lang": "de",
-  "hash": "a5e88271cf23",
+  "hash": "dcf5fd1a413c",
   "lastmod": "2026-12-09"
  },
  {

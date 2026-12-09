@@ -3,8 +3,8 @@ import DE from "./i18n/de.mjs";
 import ES from "./i18n/es.mjs";
 export const SITE = "https://exactpdfedit.com";
 export const LANGS = ["en", "ar", "tr", "de", "es"];
-// Languages that have blog posts (the posts table allows only these for now).
-export const BLOG_LANGS = ["en", "ar", "tr"];
+// Languages whose blog is linked in the nav (the posts table also allows es).
+export const BLOG_LANGS = ["en", "ar", "tr", "de"];
 export const LANG_NAME = { en: "English", ar: "العربية", tr: "Türkçe", de: "Deutsch", es: "Español" };
 export const prefix = (lang) => (lang === "en" ? "" : "/" + lang);
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));

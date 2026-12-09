@@ -3,10 +3,10 @@
 import fs from "node:fs";
 import { marked } from "marked";
 const dir = new URL("../content/posts/", import.meta.url);
-const files = fs.readdirSync(dir).filter((f) => /^[a-z0-9-]+\.(en|ar|tr)\.md$/.test(f)).sort();
+const files = fs.readdirSync(dir).filter((f) => /^[a-z0-9-]+\.(en|ar|tr|de|es)\.md$/.test(f)).sort();
 const ORDER = ["sign-pdf-online-free", "fix-arabic-text-in-pdf", "edit-text-in-pdf-keep-font"]; // oldest first
 const rows = files.map((f) => {
-  const [, slug, lang] = f.match(/^(.+)\.(en|ar|tr)\.md$/);
+  const [, slug, lang] = f.match(/^(.+)\.(en|ar|tr|de|es)\.md$/);
   const raw = fs.readFileSync(new URL(f, dir), "utf8");
   const [, fm, body] = raw.match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/);
   const meta = Object.fromEntries(fm.split("\n").map((l) => [l.slice(0, l.indexOf(":")).trim(), l.slice(l.indexOf(":") + 1).trim()]));
