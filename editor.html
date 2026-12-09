@@ -257,6 +257,28 @@ aside .quick ul{font-size:13.5px}
   aside:not(.full) #insp .nudge,aside:not(.full) #insp .hint,aside:not(.full) #insp .layer,aside:not(.full) #insp .chk{display:none}
   aside{max-height:min(230px,36vh)!important}
 }
+
+/* ---- editing extras: format bar, guides, multi-select, paragraph, changes ---- */
+.ftb{position:absolute;z-index:7;display:flex;align-items:center;gap:2px;padding:3px;background:var(--bar);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.28);white-space:nowrap}
+.ftb .tb{min-height:32px;min-width:32px;padding:0 6px;justify-content:center;font-size:15px}
+.ftb .fsz{font-size:13px;min-width:30px;text-align:center;color:var(--ink)}
+.ftb .fsep{width:1px;height:20px;background:var(--line);margin:0 2px}
+.ftb input[type=color]{width:30px;height:28px}
+.guide{position:absolute;z-index:8;pointer-events:none;background:#1e88e5}
+.guide.gv{top:0;bottom:0;width:1px}.guide.gh{left:0;right:0;height:1px}
+.drag.marquee{border:1.5px dashed #1e88e5;background:rgba(30,136,229,.08)}
+.jumpflash{position:absolute;z-index:6;pointer-events:none;border:2px solid var(--red);border-radius:3px;animation:epeJump 1.6s ease-out forwards}
+@keyframes epeJump{0%{box-shadow:0 0 0 6px rgba(211,58,44,.35)}100%{box-shadow:0 0 0 0 rgba(211,58,44,0);opacity:0}}
+#insp .parabtn{width:100%;justify-content:center;margin:2px 0 6px;font-size:13.5px}
+#hist ol{list-style:none;margin:0;padding:0;max-height:240px;overflow:auto}
+#hist li{display:flex;align-items:center;gap:2px;border-top:1px solid var(--line)}#hist li:first-child{border-top:0}
+#hist .hj{flex:1;min-height:38px;padding:4px 6px;flex-direction:column;align-items:flex-start;gap:0;font-size:13px;text-align:left;white-space:normal;border-radius:6px}
+#hist .hj small{font-size:11.5px}
+#hist li.undone .hj span{text-decoration:line-through;opacity:.6}
+#hist .hu{min-height:30px;width:30px;padding:0;justify-content:center;color:var(--mute)}
+#hist .hu svg{width:15px;height:15px}
+#hist .hn{font-weight:400}
+@media (max-width:700px){#hist{display:none}}
 </style>
 </head>
 <body class="mode-edit">
@@ -307,6 +329,10 @@ aside .quick ul{font-size:13.5px}
   <aside id="side" data-clarity-mask="True">
     <button id="sheetgrip" type="button" aria-label="Show more or fewer options"><i></i><span></span></button>
     <div id="insp" class="card hide"></div>
+    <div id="hist" class="card" hidden>
+      <h2>Changes <span class="hn"></span></h2>
+      <ol></ol>
+    </div>
     <div class="card quick">
       <h2>Quick start</h2>
       <ul data-i18n="quick">
@@ -346,6 +372,9 @@ aside .quick ul{font-size:13.5px}
         <li><b>Tab</b> / <b>Shift+Tab</b> while typing: save the line and jump to the next / previous one.</li>
         <li><b>Right-click</b> text, an image or the page for quick actions.</li>
         <li><kbd><span class="kmod">Ctrl</span></kbd> + mouse wheel zooms; click the zoom percentage to fit the page width.</li>
+        <li><b>Shift+click</b> lines, drag a box on an empty part of the page, or press <kbd><span class="kmod">Ctrl</span>+A</kbd> to change or move several lines at once. Hold <b>Alt</b> while dragging to turn off the guides.</li>
+        <li>A paragraph of several lines can be edited as one block: select a line, then <b>Edit the whole paragraph</b>. The lines re-wrap to fit.</li>
+        <li>The <b>Changes</b> list shows every edit; click one to see it, or undo back to it.</li>
         <li>Your work is kept in this browser as you go. If you close the tab, reopen the editor and choose <b>Continue</b>.</li>
       </ul>
     </div>
