@@ -40,7 +40,7 @@
 import { sb, onUser, mountAccount, authForm, niceError, esc, fmtSize, fmtDate } from "/assets/auth.js";
 mountAccount(document.querySelector("[data-account]"));
 const view = document.getElementById("view");
-const LANGS = { en: "English", ar: "العربية", tr: "Türkçe", de: "Deutsch", es: "Español" };
+const LANGS = { en: "English", ar: "العربية", tr: "Türkçe", de: "Deutsch", es: "Español", fr: "Français" };
 const slugify = (t) => t.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/ı/g, "i").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 120);
 let me = null, tab = (location.hash.slice(1) || "overview");
 const fail = (el, e) => { el.innerHTML = `<p class="af-msg err">${esc(niceError(e))}</p>`; };

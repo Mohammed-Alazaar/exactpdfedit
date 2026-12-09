@@ -1,11 +1,12 @@
 // Shared page shell for generated pages (site-src/gen.mjs) and server-rendered blog pages (api/*.js).
 import DE from "./i18n/de.mjs";
 import ES from "./i18n/es.mjs";
+import FR from "./i18n/fr.mjs";
 export const SITE = "https://exactpdfedit.com";
-export const LANGS = ["en", "ar", "tr", "de", "es"];
+export const LANGS = ["en", "ar", "tr", "de", "es", "fr"];
 // Languages whose blog is linked in the nav.
-export const BLOG_LANGS = ["en", "ar", "tr", "de", "es"];
-export const LANG_NAME = { en: "English", ar: "العربية", tr: "Türkçe", de: "Deutsch", es: "Español" };
+export const BLOG_LANGS = ["en", "ar", "tr", "de", "es", "fr"];
+export const LANG_NAME = { en: "English", ar: "العربية", tr: "Türkçe", de: "Deutsch", es: "Español", fr: "Français" };
 export const prefix = (lang) => (lang === "en" ? "" : "/" + lang);
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
@@ -26,7 +27,7 @@ export const TOOLS = [
   { slug: "add-stamp-to-pdf", t: { en: "Add stamp to PDF", ar: "إضافة ختم إلى PDF", tr: "PDF'ye kaşe ekleme" } },
   { slug: "edit-turkish-pdf", t: { en: "Edit Turkish PDF", ar: "تعديل PDF تركي", tr: "Türkçe PDF düzenleme" } },
 ];
-for (const t of TOOLS) { t.t.de = DE.tools[t.slug]; t.t.es = ES.tools[t.slug]; }
+for (const t of TOOLS) { t.t.de = DE.tools[t.slug]; t.t.es = ES.tools[t.slug]; t.t.fr = FR.tools[t.slug]; }
 
 export const UI = {
   en: {
@@ -72,6 +73,7 @@ export const UI = {
 
 UI.de = DE.ui;
 UI.es = ES.ui;
+UI.fr = FR.ui;
 
 const ICON_SUN = '<svg class="i sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
 const ICON_MOON = '<svg class="i moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z"/></svg>';
@@ -103,7 +105,7 @@ ${alts}
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(description)}">
 <meta property="og:url" content="${SITE}${esc(path)}">
-<meta property="og:locale" content="${{ en: "en_US", ar: "ar_AR", tr: "tr_TR", de: "de_DE", es: "es_ES" }[lang]}">
+<meta property="og:locale" content="${{ en: "en_US", ar: "ar_AR", tr: "tr_TR", de: "de_DE", es: "es_ES", fr: "fr_FR" }[lang]}">
 ${image ? `<meta property="og:image" content="${esc(image)}">\n<meta name="twitter:card" content="summary_large_image">` : '<meta name="twitter:card" content="summary">'}
 <meta name="theme-color" content="#1c1d1f">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
@@ -123,7 +125,7 @@ ${extraHead}
 }
 
 // Language menu in the header: globe + current language, the list opens on click (all screen sizes).
-const SHORT = { en: "EN", ar: "ع", tr: "TR", de: "DE", es: "ES" };
+const SHORT = { en: "EN", ar: "ع", tr: "TR", de: "DE", es: "ES", fr: "FR" };
 function langMenu(lang, alt) {
   return `<details class="langmenu"><summary aria-label="${esc(UI[lang].language)}: ${esc(LANG_NAME[lang])}"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></svg><span class="lm-short">${SHORT[lang]}</span><span class="lm-name">${LANG_NAME[lang]}</span><svg class="i lm-caret" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></svg></summary>
     <div class="lm-list" role="list">${LANGS.filter((l) => alt[l]).map((l) => `<a role="listitem" href="${esc(alt[l])}" hreflang="${l}" lang="${l}"${l === lang ? ' aria-current="true"' : ""}>${LANG_NAME[l]}</a>`).join("")}</div></details>`;

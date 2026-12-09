@@ -153,7 +153,7 @@ grant execute on function public.is_admin() to anon, authenticated;
 -- 7. Blog posts. Translations of one post share the same slug in each language.
 create table if not exists public.posts (
   id uuid primary key default gen_random_uuid(),
-  lang text not null default 'en' check (lang in ('en', 'ar', 'tr', 'de', 'es')),
+  lang text not null default 'en' check (lang in ('en', 'ar', 'tr', 'de', 'es', 'fr')),
   slug text not null check (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$' and char_length(slug) <= 120),
   title text not null check (char_length(title) between 1 and 200),
   description text not null default '' check (char_length(description) <= 300),
@@ -168,7 +168,7 @@ create table if not exists public.posts (
 );
 -- Allowed languages (re-applied so older databases pick up new languages).
 alter table public.posts drop constraint if exists posts_lang_check;
-alter table public.posts add constraint posts_lang_check check (lang in ('en', 'ar', 'tr', 'de', 'es'));
+alter table public.posts add constraint posts_lang_check check (lang in ('en', 'ar', 'tr', 'de', 'es', 'fr'));
 create index if not exists posts_list_idx on public.posts (lang, status, published_at desc);
 alter table public.posts enable row level security;
 

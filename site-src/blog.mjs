@@ -7,7 +7,7 @@ import { LANGS, BLOG_LANGS, UI, SITE, prefix, esc, head, header, footer, tail, d
 
 export { rest } from "./supa.mjs";
 
-const LOCALE = { en: "en-US", ar: "ar", tr: "tr-TR", de: "de-DE", es: "es-ES" };
+const LOCALE = { en: "en-US", ar: "ar", tr: "tr-TR", de: "de-DE", es: "es-ES", fr: "fr-FR" };
 const fmtDate = (d, lang) => new Date(d).toLocaleDateString(LOCALE[lang], { year: "numeric", month: "long", day: "numeric" });
 const plain = (s) => String(s || "").replace(/<[^>]*>/g, " ");
 const minutes = (md) => Math.max(1, Math.round(plain(md).split(/\s+/).filter(Boolean).length / 200));

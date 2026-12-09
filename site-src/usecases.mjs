@@ -516,6 +516,8 @@ export const UC_UI = {
 // German and Spanish live in site-src/i18n/.
 import DE from "./i18n/de.mjs";
 import ES from "./i18n/es.mjs";
-for (const slug of Object.keys(PAGES)) { PAGES[slug].de = DE.uc[slug]; PAGES[slug].es = ES.uc[slug]; }
+import FR from "./i18n/fr.mjs";
+for (const slug of Object.keys(PAGES)) { PAGES[slug].de = DE.uc[slug]; PAGES[slug].es = ES.uc[slug]; PAGES[slug].fr = FR.uc[slug]; }
 UC_UI.de = DE.ucui;
 UC_UI.es = ES.ucui;
+UC_UI.fr = FR.ucui;
