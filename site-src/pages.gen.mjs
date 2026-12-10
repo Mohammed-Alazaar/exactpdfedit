@@ -3,74 +3,92 @@ export default [
  {
   "path": "/add-image-to-pdf",
   "lang": "en",
-  "hash": "b4d273ece4c2",
-  "lastmod": "2026-12-09"
+  "hash": "d0b7f9991966",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/add-page-numbers-to-pdf",
+  "lang": "en",
+  "hash": "48e2459dfefc",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/add-stamp-to-pdf",
   "lang": "en",
-  "hash": "e32f589f6def",
-  "lastmod": "2026-12-09"
+  "hash": "efcf1317b716",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/add-text-to-pdf",
   "lang": "en",
-  "hash": "5376b84a15f8",
-  "lastmod": "2026-12-09"
+  "hash": "a8ec8b3271ac",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/add-watermark-to-pdf",
   "lang": "en",
-  "hash": "e4d54e26966e",
-  "lastmod": "2026-12-09"
+  "hash": "989be6ac9ebf",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/change-font-in-pdf",
   "lang": "en",
-  "hash": "c94dfadad6ee",
-  "lastmod": "2026-12-09"
+  "hash": "f63b1376f743",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/compare-pdf",
+  "lang": "en",
+  "hash": "8a5867be81e3",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/compress-pdf",
+  "lang": "en",
+  "hash": "71f785bd5bb3",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/delete-pages-from-pdf",
   "lang": "en",
-  "hash": "f504fb5f0311",
-  "lastmod": "2026-12-09"
+  "hash": "f34ebb813992",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/delete-text-from-pdf",
   "lang": "en",
-  "hash": "02349ec698e7",
-  "lastmod": "2026-12-09"
+  "hash": "617e5da6bdcf",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/edit-arabic-pdf",
   "lang": "en",
-  "hash": "ffee088389ab",
-  "lastmod": "2026-12-09"
+  "hash": "9b4be1b07722",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/edit-images-in-pdf",
   "lang": "en",
-  "hash": "73a146558186",
-  "lastmod": "2026-12-09"
+  "hash": "19f6a4773581",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/edit-pdf-without-adobe",
   "lang": "en",
-  "hash": "38dec48f2977",
-  "lastmod": "2026-12-09"
+  "hash": "ef767df799ec",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/edit-text-in-pdf",
   "lang": "en",
-  "hash": "8c2fd2eed700",
-  "lastmod": "2026-12-09"
+  "hash": "51a901824fe8",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/edit-turkish-pdf",
   "lang": "en",
-  "hash": "e3a17bc68323",
-  "lastmod": "2026-12-09"
+  "hash": "b524c4074831",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/editor",
@@ -81,8 +99,20 @@ export default [
  {
   "path": "/fill-pdf-form",
   "lang": "en",
-  "hash": "1553ffd4b4b6",
-  "lastmod": "2026-12-09"
+  "hash": "08579f74d6bb",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/find-and-replace-in-pdf",
+  "lang": "en",
+  "hash": "d0936ea5cc5d",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/highlight-pdf",
+  "lang": "en",
+  "hash": "cbb6fad59b90",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/imprint",
@@ -93,13 +123,49 @@ export default [
  {
   "path": "/",
   "lang": "en",
-  "hash": "7715f0f9a957",
-  "lastmod": "2026-12-09"
+  "hash": "99365f0b547b",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/jpg-to-pdf",
+  "lang": "en",
+  "hash": "3e3815782321",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/licenses",
   "lang": "en",
   "hash": "5b4596e98f35",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/merge-pdf",
+  "lang": "en",
+  "hash": "62a0d9062c59",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/ocr-pdf",
+  "lang": "en",
+  "hash": "577febbd818a",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/organize-pdf-pages",
+  "lang": "en",
+  "hash": "0b70fd2ffdee",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/password-protect-pdf",
+  "lang": "en",
+  "hash": "4c747148d435",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/pdf-to-jpg",
+  "lang": "en",
+  "hash": "020098dfcde2",
   "lastmod": "2026-12-10"
  },
  {
@@ -109,10 +175,34 @@ export default [
   "lastmod": "2026-12-09"
  },
  {
+  "path": "/redact-pdf",
+  "lang": "en",
+  "hash": "8861ef8f491c",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/remove-pdf-metadata",
+  "lang": "en",
+  "hash": "6fc0f669b718",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/remove-pdf-password",
+  "lang": "en",
+  "hash": "960decc563a1",
+  "lastmod": "2026-12-10"
+ },
+ {
   "path": "/sign-pdf",
   "lang": "en",
-  "hash": "afc8f438b47a",
-  "lastmod": "2026-12-09"
+  "hash": "27d54320ca34",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/split-pdf",
+  "lang": "en",
+  "hash": "a1f3f5e03817",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/terms",
@@ -123,451 +213,901 @@ export default [
  {
   "path": "/ar/add-image-to-pdf",
   "lang": "ar",
-  "hash": "bc5ad98405d4",
-  "lastmod": "2026-12-09"
+  "hash": "f1b37cb962d8",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/ar/add-page-numbers-to-pdf",
+  "lang": "ar",
+  "hash": "b98fe512e6e3",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/ar/add-stamp-to-pdf",
   "lang": "ar",
-  "hash": "ce5cb7c6da9b",
-  "lastmod": "2026-12-09"
+  "hash": "720fe3349d7a",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/ar/add-text-to-pdf",
   "lang": "ar",
-  "hash": "cc0106afcd4f",
-  "lastmod": "2026-12-09"
+  "hash": "ba3cb5b65296",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/ar/add-watermark-to-pdf",
   "lang": "ar",
-  "hash": "bd9a7771cfd4",
-  "lastmod": "2026-12-09"
+  "hash": "02b7ef7da00a",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/ar/change-font-in-pdf",
   "lang": "ar",
-  "hash": "ac55386bb811",
-  "lastmod": "2026-12-09"
+  "hash": "7c31fde0e65c",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/ar/compare-pdf",
+  "lang": "ar",
+  "hash": "4511188905d0",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/ar/compress-pdf",
+  "lang": "ar",
+  "hash": "2fb7bd02f70a",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/ar/delete-pages-from-pdf",
   "lang": "ar",
-  "hash": "b007b9f6eb8b",
-  "lastmod": "2026-12-09"
+  "hash": "98a3c94b7694",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/ar/delete-text-from-pdf",
   "lang": "ar",
-  "hash": "e01dc8d9259e",
-  "lastmod": "2026-12-09"
+  "hash": "bba958821fd0",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/ar/edit-arabic-pdf",
   "lang": "ar",
-  "hash": "5501a0095ceb",
-  "lastmod": "2026-12-09"
+  "hash": "b98adbc679b9",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/ar/edit-images-in-pdf",
   "lang": "ar",
-  "hash": "24d46c801bf2",
-  "lastmod": "2026-12-09"
+  "hash": "5866e905280d",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/ar/edit-pdf-without-adobe",
   "lang": "ar",
-  "hash": "fa4f52ffd14a",
-  "lastmod": "2026-12-09"
+  "hash": "4658afeda417",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/ar/edit-text-in-pdf",
   "lang": "ar",
-  "hash": "61c80947fe32",
-  "lastmod": "2026-12-09"
+  "hash": "cbe99b836881",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/ar/edit-turkish-pdf",
   "lang": "ar",
-  "hash": "734a23787269",
-  "lastmod": "2026-12-09"
+  "hash": "03845a57945d",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/ar/fill-pdf-form",
   "lang": "ar",
-  "hash": "0f922fc48362",
-  "lastmod": "2026-12-09"
+  "hash": "be49338a61e3",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/ar/find-and-replace-in-pdf",
+  "lang": "ar",
+  "hash": "1182894e1d77",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/ar/highlight-pdf",
+  "lang": "ar",
+  "hash": "e5db0aad8b60",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/ar/",
   "lang": "ar",
-  "hash": "52fbb332a6f4",
-  "lastmod": "2026-12-09"
+  "hash": "e15995eb8913",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/ar/jpg-to-pdf",
+  "lang": "ar",
+  "hash": "b84b35244f44",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/ar/merge-pdf",
+  "lang": "ar",
+  "hash": "1116b1102e4f",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/ar/ocr-pdf",
+  "lang": "ar",
+  "hash": "f80bc49aacb1",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/ar/organize-pdf-pages",
+  "lang": "ar",
+  "hash": "009a41fa28a8",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/ar/password-protect-pdf",
+  "lang": "ar",
+  "hash": "75dce32c6c07",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/ar/pdf-to-jpg",
+  "lang": "ar",
+  "hash": "20f55bcc4bf9",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/ar/redact-pdf",
+  "lang": "ar",
+  "hash": "8182be30fff3",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/ar/remove-pdf-metadata",
+  "lang": "ar",
+  "hash": "a13da9fcc0bc",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/ar/remove-pdf-password",
+  "lang": "ar",
+  "hash": "8c666d610a38",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/ar/sign-pdf",
   "lang": "ar",
-  "hash": "e769dc5e2742",
-  "lastmod": "2026-12-09"
+  "hash": "0aa0ec0ca7fb",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/ar/split-pdf",
+  "lang": "ar",
+  "hash": "9961eded7e4b",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/tr/add-image-to-pdf",
   "lang": "tr",
-  "hash": "2e224a3fe681",
-  "lastmod": "2026-12-09"
+  "hash": "4c180b96bb83",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/tr/add-page-numbers-to-pdf",
+  "lang": "tr",
+  "hash": "8a38ac8ae058",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/tr/add-stamp-to-pdf",
   "lang": "tr",
-  "hash": "0b8c776425c4",
-  "lastmod": "2026-12-09"
+  "hash": "22458d6ad08f",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/tr/add-text-to-pdf",
   "lang": "tr",
-  "hash": "6bf269caee37",
-  "lastmod": "2026-12-09"
+  "hash": "011abaf2f9ce",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/tr/add-watermark-to-pdf",
   "lang": "tr",
-  "hash": "ccf9ec96e671",
-  "lastmod": "2026-12-09"
+  "hash": "f2dac1d7f042",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/tr/change-font-in-pdf",
   "lang": "tr",
-  "hash": "09c6b57e26f4",
-  "lastmod": "2026-12-09"
+  "hash": "5f536489b8b4",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/tr/compare-pdf",
+  "lang": "tr",
+  "hash": "6b893b3d4a55",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/tr/compress-pdf",
+  "lang": "tr",
+  "hash": "2f9a41dcd055",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/tr/delete-pages-from-pdf",
   "lang": "tr",
-  "hash": "db47cfa0cd02",
-  "lastmod": "2026-12-09"
+  "hash": "2d95442fa8d9",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/tr/delete-text-from-pdf",
   "lang": "tr",
-  "hash": "a1b12e616ad5",
-  "lastmod": "2026-12-09"
+  "hash": "1aeeaa3aa85e",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/tr/edit-arabic-pdf",
   "lang": "tr",
-  "hash": "df8e1990c041",
-  "lastmod": "2026-12-09"
+  "hash": "dd3184c8e746",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/tr/edit-images-in-pdf",
   "lang": "tr",
-  "hash": "f633c93152b9",
-  "lastmod": "2026-12-09"
+  "hash": "120276fa3875",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/tr/edit-pdf-without-adobe",
   "lang": "tr",
-  "hash": "a14d7698031e",
-  "lastmod": "2026-12-09"
+  "hash": "39c3249650ec",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/tr/edit-text-in-pdf",
   "lang": "tr",
-  "hash": "d06b5734abf1",
-  "lastmod": "2026-12-09"
+  "hash": "b9ace4c2ac16",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/tr/edit-turkish-pdf",
   "lang": "tr",
-  "hash": "aa33ae4f048d",
-  "lastmod": "2026-12-09"
+  "hash": "2fe1d9d6725d",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/tr/fill-pdf-form",
   "lang": "tr",
-  "hash": "e0bf5a86cee2",
-  "lastmod": "2026-12-09"
+  "hash": "44ce022e00a9",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/tr/find-and-replace-in-pdf",
+  "lang": "tr",
+  "hash": "1b64b36a190f",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/tr/highlight-pdf",
+  "lang": "tr",
+  "hash": "4b6cc0e5f8c9",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/tr/",
   "lang": "tr",
-  "hash": "54fea39718c0",
-  "lastmod": "2026-12-09"
+  "hash": "b97fcfab33af",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/tr/jpg-to-pdf",
+  "lang": "tr",
+  "hash": "a2ebd5837774",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/tr/merge-pdf",
+  "lang": "tr",
+  "hash": "2d325ad2d881",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/tr/ocr-pdf",
+  "lang": "tr",
+  "hash": "e902834e6f72",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/tr/organize-pdf-pages",
+  "lang": "tr",
+  "hash": "c4472a2b8794",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/tr/password-protect-pdf",
+  "lang": "tr",
+  "hash": "558a1db7b8fb",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/tr/pdf-to-jpg",
+  "lang": "tr",
+  "hash": "0e420fda6b84",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/tr/redact-pdf",
+  "lang": "tr",
+  "hash": "e5abddb0723f",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/tr/remove-pdf-metadata",
+  "lang": "tr",
+  "hash": "22e5342b9394",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/tr/remove-pdf-password",
+  "lang": "tr",
+  "hash": "84ee6dfa575d",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/tr/sign-pdf",
   "lang": "tr",
-  "hash": "ca948f4f52e8",
-  "lastmod": "2026-12-09"
+  "hash": "ba4c79abe07d",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/tr/split-pdf",
+  "lang": "tr",
+  "hash": "b128296a653e",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/de/add-image-to-pdf",
   "lang": "de",
-  "hash": "b0154cd88617",
-  "lastmod": "2026-12-09"
+  "hash": "342a7e92587d",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/de/add-page-numbers-to-pdf",
+  "lang": "de",
+  "hash": "13bef65b3fb1",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/de/add-stamp-to-pdf",
   "lang": "de",
-  "hash": "3025a410e0b2",
-  "lastmod": "2026-12-09"
+  "hash": "2e453044a2b7",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/de/add-text-to-pdf",
   "lang": "de",
-  "hash": "55ac5794c3a4",
-  "lastmod": "2026-12-09"
+  "hash": "14fb2b0b62f7",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/de/add-watermark-to-pdf",
   "lang": "de",
-  "hash": "9962c3cc2319",
-  "lastmod": "2026-12-09"
+  "hash": "eae3e8e012e2",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/de/change-font-in-pdf",
   "lang": "de",
-  "hash": "dda0e07d6614",
-  "lastmod": "2026-12-09"
+  "hash": "d72fdde07c29",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/de/compare-pdf",
+  "lang": "de",
+  "hash": "c29e359e754e",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/de/compress-pdf",
+  "lang": "de",
+  "hash": "8b7256f72ef0",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/de/delete-pages-from-pdf",
   "lang": "de",
-  "hash": "66c3742d2b38",
-  "lastmod": "2026-12-09"
+  "hash": "752f9970cf6e",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/de/delete-text-from-pdf",
   "lang": "de",
-  "hash": "d9f5df0c9c27",
-  "lastmod": "2026-12-09"
+  "hash": "4f000dd8eb89",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/de/edit-arabic-pdf",
   "lang": "de",
-  "hash": "980afd50ffd3",
-  "lastmod": "2026-12-09"
+  "hash": "99acc01b879a",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/de/edit-images-in-pdf",
   "lang": "de",
-  "hash": "f567d1962983",
-  "lastmod": "2026-12-09"
+  "hash": "aaab8510dbc2",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/de/edit-pdf-without-adobe",
   "lang": "de",
-  "hash": "8f7a19a5525e",
-  "lastmod": "2026-12-09"
+  "hash": "c32a908e96ef",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/de/edit-text-in-pdf",
   "lang": "de",
-  "hash": "50f34b1fd4bb",
-  "lastmod": "2026-12-09"
+  "hash": "3282aa36b885",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/de/edit-turkish-pdf",
   "lang": "de",
-  "hash": "a8afcde4c09a",
-  "lastmod": "2026-12-09"
+  "hash": "c740cf3f23cb",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/de/fill-pdf-form",
   "lang": "de",
-  "hash": "aa0df8af116d",
-  "lastmod": "2026-12-09"
+  "hash": "5b53158a16d5",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/de/find-and-replace-in-pdf",
+  "lang": "de",
+  "hash": "8def014a2f8a",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/de/highlight-pdf",
+  "lang": "de",
+  "hash": "68715d0b83a8",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/de/",
   "lang": "de",
-  "hash": "79b6ed2854c3",
-  "lastmod": "2026-12-09"
+  "hash": "4bda61eb44ca",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/de/jpg-to-pdf",
+  "lang": "de",
+  "hash": "ab92af42a421",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/de/merge-pdf",
+  "lang": "de",
+  "hash": "1bf2380b4fe7",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/de/ocr-pdf",
+  "lang": "de",
+  "hash": "964758f677fe",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/de/organize-pdf-pages",
+  "lang": "de",
+  "hash": "d205bc786060",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/de/password-protect-pdf",
+  "lang": "de",
+  "hash": "58fa109b67d2",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/de/pdf-to-jpg",
+  "lang": "de",
+  "hash": "e983198b768f",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/de/redact-pdf",
+  "lang": "de",
+  "hash": "a916c355f108",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/de/remove-pdf-metadata",
+  "lang": "de",
+  "hash": "79be6e0cf451",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/de/remove-pdf-password",
+  "lang": "de",
+  "hash": "7e46ca2d252d",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/de/sign-pdf",
   "lang": "de",
-  "hash": "4130717b0687",
-  "lastmod": "2026-12-09"
+  "hash": "065783644bd2",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/de/split-pdf",
+  "lang": "de",
+  "hash": "7053015c0b18",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/es/add-image-to-pdf",
   "lang": "es",
-  "hash": "29912a48365f",
-  "lastmod": "2026-12-09"
+  "hash": "59c138980671",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/es/add-page-numbers-to-pdf",
+  "lang": "es",
+  "hash": "7e5dab421e06",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/es/add-stamp-to-pdf",
   "lang": "es",
-  "hash": "670fb7e558d7",
-  "lastmod": "2026-12-09"
+  "hash": "bc692a85a43b",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/es/add-text-to-pdf",
   "lang": "es",
-  "hash": "da3ad331de6a",
-  "lastmod": "2026-12-09"
+  "hash": "08123248bf18",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/es/add-watermark-to-pdf",
   "lang": "es",
-  "hash": "e0ad890c6d59",
-  "lastmod": "2026-12-09"
+  "hash": "21a3b29695dd",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/es/change-font-in-pdf",
   "lang": "es",
-  "hash": "af961620ca82",
-  "lastmod": "2026-12-09"
+  "hash": "dd6e88754aea",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/es/compare-pdf",
+  "lang": "es",
+  "hash": "2d693eae4d8e",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/es/compress-pdf",
+  "lang": "es",
+  "hash": "2525fa4193f4",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/es/delete-pages-from-pdf",
   "lang": "es",
-  "hash": "9cf5426707dd",
-  "lastmod": "2026-12-09"
+  "hash": "5e1a83f39857",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/es/delete-text-from-pdf",
   "lang": "es",
-  "hash": "2397cdc98bc3",
-  "lastmod": "2026-12-09"
+  "hash": "786d8ba756b6",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/es/edit-arabic-pdf",
   "lang": "es",
-  "hash": "50023ba8259e",
-  "lastmod": "2026-12-09"
+  "hash": "761479fef9c1",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/es/edit-images-in-pdf",
   "lang": "es",
-  "hash": "5c5358684966",
-  "lastmod": "2026-12-09"
+  "hash": "126fc66ae1f7",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/es/edit-pdf-without-adobe",
   "lang": "es",
-  "hash": "c4e980c1a579",
-  "lastmod": "2026-12-09"
+  "hash": "1072105fb68d",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/es/edit-text-in-pdf",
   "lang": "es",
-  "hash": "4efa6619da2a",
-  "lastmod": "2026-12-09"
+  "hash": "cfa9af97bccd",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/es/edit-turkish-pdf",
   "lang": "es",
-  "hash": "95198830d19a",
-  "lastmod": "2026-12-09"
+  "hash": "2b3a82a3aee3",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/es/fill-pdf-form",
   "lang": "es",
-  "hash": "bb46128a13ee",
-  "lastmod": "2026-12-09"
+  "hash": "adb319c146c6",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/es/find-and-replace-in-pdf",
+  "lang": "es",
+  "hash": "58dbe7402be3",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/es/highlight-pdf",
+  "lang": "es",
+  "hash": "212da1ae0c4f",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/es/",
   "lang": "es",
-  "hash": "2e1f0b69c15f",
-  "lastmod": "2026-12-09"
+  "hash": "bee70966fd0b",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/es/jpg-to-pdf",
+  "lang": "es",
+  "hash": "d67641d21999",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/es/merge-pdf",
+  "lang": "es",
+  "hash": "6eb9f10cd5ff",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/es/ocr-pdf",
+  "lang": "es",
+  "hash": "4fbdb18c7c5e",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/es/organize-pdf-pages",
+  "lang": "es",
+  "hash": "541878370b47",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/es/password-protect-pdf",
+  "lang": "es",
+  "hash": "c7b65b043937",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/es/pdf-to-jpg",
+  "lang": "es",
+  "hash": "119be24a47d5",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/es/redact-pdf",
+  "lang": "es",
+  "hash": "473f57e1da42",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/es/remove-pdf-metadata",
+  "lang": "es",
+  "hash": "29ea4d6807c5",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/es/remove-pdf-password",
+  "lang": "es",
+  "hash": "4f745b5a7430",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/es/sign-pdf",
   "lang": "es",
-  "hash": "461975ab5741",
-  "lastmod": "2026-12-09"
+  "hash": "d00ef37ac377",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/es/split-pdf",
+  "lang": "es",
+  "hash": "8130d9395d9e",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/fr/add-image-to-pdf",
   "lang": "fr",
-  "hash": "184e5def036f",
-  "lastmod": "2026-12-09"
+  "hash": "ff035f30af9a",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/fr/add-page-numbers-to-pdf",
+  "lang": "fr",
+  "hash": "e17b620089e5",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/fr/add-stamp-to-pdf",
   "lang": "fr",
-  "hash": "61ec38b72b3a",
-  "lastmod": "2026-12-09"
+  "hash": "ea51dc075989",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/fr/add-text-to-pdf",
   "lang": "fr",
-  "hash": "ca3e1b99e036",
-  "lastmod": "2026-12-09"
+  "hash": "db420128b4ac",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/fr/add-watermark-to-pdf",
   "lang": "fr",
-  "hash": "955d58bfc3af",
-  "lastmod": "2026-12-09"
+  "hash": "89c02fd3d9f0",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/fr/change-font-in-pdf",
   "lang": "fr",
-  "hash": "3de71981d9ec",
-  "lastmod": "2026-12-09"
+  "hash": "114d752489af",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/fr/compare-pdf",
+  "lang": "fr",
+  "hash": "8e79171d7a88",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/fr/compress-pdf",
+  "lang": "fr",
+  "hash": "0e1046f2d0b4",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/fr/delete-pages-from-pdf",
   "lang": "fr",
-  "hash": "2361a33d692a",
-  "lastmod": "2026-12-09"
+  "hash": "ce4d2c13a757",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/fr/delete-text-from-pdf",
   "lang": "fr",
-  "hash": "7c111b1132eb",
-  "lastmod": "2026-12-09"
+  "hash": "32e69f4be76d",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/fr/edit-arabic-pdf",
   "lang": "fr",
-  "hash": "b68e6a7bdcea",
-  "lastmod": "2026-12-09"
+  "hash": "aa4a2e6a4d96",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/fr/edit-images-in-pdf",
   "lang": "fr",
-  "hash": "1df2ef5c4a03",
-  "lastmod": "2026-12-09"
+  "hash": "9ff42abee2e0",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/fr/edit-pdf-without-adobe",
   "lang": "fr",
-  "hash": "5711e7cfb633",
-  "lastmod": "2026-12-09"
+  "hash": "830169532525",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/fr/edit-text-in-pdf",
   "lang": "fr",
-  "hash": "3ac79c953b91",
-  "lastmod": "2026-12-09"
+  "hash": "a9e2bdd85b11",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/fr/edit-turkish-pdf",
   "lang": "fr",
-  "hash": "d4680203c7e1",
-  "lastmod": "2026-12-09"
+  "hash": "fc41fbcc9960",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/fr/fill-pdf-form",
   "lang": "fr",
-  "hash": "6874c2aeac6d",
-  "lastmod": "2026-12-09"
+  "hash": "998aae9d33ca",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/fr/find-and-replace-in-pdf",
+  "lang": "fr",
+  "hash": "b58e18c63912",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/fr/highlight-pdf",
+  "lang": "fr",
+  "hash": "6c9cc3c33172",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/fr/",
   "lang": "fr",
-  "hash": "88250648ec27",
-  "lastmod": "2026-12-09"
+  "hash": "d56e3372e580",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/fr/jpg-to-pdf",
+  "lang": "fr",
+  "hash": "b15936687f36",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/fr/merge-pdf",
+  "lang": "fr",
+  "hash": "ddf694741424",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/fr/ocr-pdf",
+  "lang": "fr",
+  "hash": "b24aac0be55e",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/fr/organize-pdf-pages",
+  "lang": "fr",
+  "hash": "89d3424a8b69",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/fr/password-protect-pdf",
+  "lang": "fr",
+  "hash": "8694944991e0",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/fr/pdf-to-jpg",
+  "lang": "fr",
+  "hash": "bb198798b16d",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/fr/redact-pdf",
+  "lang": "fr",
+  "hash": "234853b444c3",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/fr/remove-pdf-metadata",
+  "lang": "fr",
+  "hash": "60f4cc8ca5c2",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/fr/remove-pdf-password",
+  "lang": "fr",
+  "hash": "cbde318748c9",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/fr/sign-pdf",
   "lang": "fr",
-  "hash": "1dc66d46acd0",
-  "lastmod": "2026-12-09"
+  "hash": "4e4b04ff158a",
+  "lastmod": "2026-12-10"
+ },
+ {
+  "path": "/fr/split-pdf",
+  "lang": "fr",
+  "hash": "086308d8f5ac",
+  "lastmod": "2026-12-10"
  }
 ];

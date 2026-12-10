@@ -66,6 +66,8 @@ export function installTools(api) {
     if (!dlg.open) dlg.showModal();
     x.render(body, () => dlg.close());
   }
+  api.has = (id) => tools.some((x) => x.id === id);
+  api.noDoc = (id) => tools.some((x) => x.id === id && x.needsDoc === false);
   api.openTools = (id) => { if (id) { open(id); return; } hub(); dlg.dataset.tool = ""; dlg.showModal(); };
 
   // small form helpers
