@@ -75,8 +75,8 @@ export default [
  {
   "path": "/editor",
   "lang": "en",
-  "hash": "1bfbd3fb9841",
-  "lastmod": "2026-12-09"
+  "hash": "2eaef3bc915d",
+  "lastmod": "2026-12-10"
  },
  {
   "path": "/fill-pdf-form",
