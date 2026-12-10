@@ -532,6 +532,140 @@ export function installTools(api) {
   }
   api.imagesToPdf = (files) => { open("img2pdf"); const body = dlg.querySelector(".dlg-b"); body.textContent = ""; imgUI(body, () => dlg.close(), files); };
 
+  // ---------- Black out (true redaction) ----------
+  tools.push({ id: "redact", group: "secure", icon: "M3 6h18v4H3zM3 14h11v4H3z", name: "Black out (redact)", desc: "Permanently remove names, numbers or areas",
+    render(body, close) {
+      const F = el("input", { type: "search", placeholder: t("Word, name or number"), "aria-label": t("Word, name or number") });
+      const info = el("p", { className: "muted tl-info" });
+      const go = button(t("Black out all"), async () => {
+        const n = await api.redactAll(F.value.trim());
+        if (n) { toast(t("Blacked out {n} place(s). Undo brings them back until you download.", { n })); close(); } else info.textContent = t("Not found.");
+      }, true);
+      go.disabled = true;
+      let tm = 0;
+      F.oninput = () => { clearTimeout(tm); tm = setTimeout(() => { const q = F.value.trim(); const n = q ? api.countMatches(q) : 0; info.textContent = q ? (n ? t("{n} found.", { n }) : t("Not found.")) : ""; go.disabled = !n; }, 250); };
+      body.append(el("p", { className: "tl-lead" }, t("Unlike a black rectangle, this removes the text and pictures underneath from the file, so nobody can copy them back.")),
+        field(t("Find and black out everywhere"), F), info,
+        row(button(t("Draw boxes on the page instead"), () => { close(); api.redactBar(true); })),
+        foot(button(t("Cancel"), close), go));
+      setTimeout(() => { F.value = api.selectedText() || ""; F.focus(); if (F.value) F.oninput(); }, 30);
+    } });
+
+  // ---------- Compress ----------
+  const kb = (n) => (n > 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB");
+  tools.push({ id: "compress", group: "secure", icon: "M8 3v5H3M16 3v5h5M8 21v-5H3M16 21v-5h5", name: "Compress PDF", desc: "Make the file smaller for email or upload",
+    render(body, close) {
+      const lv = el("div", { className: "tl-radio" });
+      for (const [v, n, d] of [["light", "Light", "Same quality, cleans up the file"], ["medium", "Balanced", "Pictures at screen quality (recommended)"], ["strong", "Strong", "Smallest file, pictures look softer"]])
+        lv.append(el("label", { className: "chk" }, el("input", { type: "radio", name: "cl", value: v, checked: v === "medium" }), el("span", {}, el("b", {}, t(n)), " · " + t(d))));
+      const info = el("p", { className: "tl-info" });
+      let result = null;
+      const dl = button(t("Download"), () => { if (result) { download(result, base() + "-compressed.pdf"); toast(t("Downloaded {name}", { name: base() + "-compressed.pdf" })); close(); } }, true);
+      dl.disabled = true;
+      const run = button(t("Compress"), async () => {
+        run.disabled = true; info.textContent = t("Working…"); await new Promise((r) => setTimeout(r, 30));
+        try {
+          const before = api.buildBytes().length;
+          const r = api.compress(lv.querySelector("input:checked").value);
+          result = r.bytes;
+          const pct = Math.round((1 - result.length / before) * 100);
+          info.textContent = pct > 0 ? t("{a} → {b} ({p}% smaller).", { a: kb(before), b: kb(result.length), p: pct }) : t("This file is already as small as it gets ({a}).", { a: kb(before) });
+          dl.disabled = false;
+        } catch (e) { info.textContent = t("That didn't work: {err}", { err: e.message || e }); }
+        run.disabled = false;
+      });
+      body.append(el("p", { className: "muted" }, t("Includes your edits. Text stays sharp and searchable; only pictures are made lighter.")), lv, info, foot(button(t("Cancel"), close), run, dl));
+    } });
+
+  // ---------- Share ----------
+  tools.push({ id: "share", group: "secure", icon: "M18 8a3 3 0 100-6 3 3 0 000 6zM6 15a3 3 0 100-6 3 3 0 000 6zM18 22a3 3 0 100-6 3 3 0 000 6zM8.6 13.5l6.8 4M15.4 6.5l-6.8 4", name: "Share", desc: "Send to WhatsApp, email or another app",
+    action: () => { if (!api.ed()) { toast(t("Open a PDF first.")); return; } if (!api.canShare()) toast(t("Sharing files isn't available in this browser. Download the PDF, then attach it.")); api.share(); } });
+
+  // ---------- PDF to JPG / PNG ----------
+  tools.push({ id: "pdf2img", group: "create", icon: "M14 3H6v18h12V7zM14 3v4h4M8 17l3-3 2 2 3-4", name: "PDF to JPG", desc: "Save pages as pictures (JPG or PNG)",
+    render(body, close) {
+      const n = api.pageCount();
+      const P = el("input", { type: "text", placeholder: n > 1 ? t("All pages") : "1" });
+      const fmt = el("select", {}, el("option", { value: "jpeg" }, "JPG"), el("option", { value: "png" }, "PNG"));
+      const q = el("select", {}, el("option", { value: "150" }, t("Normal (150 dpi)")), el("option", { value: "300" }, t("High (300 dpi)")), el("option", { value: "72" }, t("Small (72 dpi)")));
+      const go = button(t("Download"), async () => {
+        let list;
+        try { list = P.value.trim() ? pageList(P.value, n) : [...Array(n).keys()]; } catch (e) { toast(e.message); return; }
+        go.disabled = true;
+        const ext = fmt.value === "png" ? "png" : "jpg", sc = +q.value / 72, files = [];
+        for (const i of list) { files.push({ name: `${base()}-page-${i + 1}.${ext}`, data: api.renderImage(i, sc, fmt.value, 88) }); await new Promise((r) => setTimeout(r, 0)); }
+        if (files.length === 1) download(files[0].data, files[0].name, fmt.value === "png" ? "image/png" : "image/jpeg");
+        else download(zip(files), base() + "-pages.zip", "application/zip");
+        toast(t("Downloaded {n} picture(s).", { n: files.length }));
+        close();
+      }, true);
+      body.append(el("div", { className: "tl-two" }, field(t("Pages"), P, n > 1 ? t("Leave empty for all pages, or e.g. 2-{n}", { n }) : null), field(t("Format"), fmt)), field(t("Quality"), q),
+        el("p", { className: "muted small" }, t("Several pages are downloaded together in a ZIP file.")), foot(button(t("Cancel"), close), go));
+    } });
+
+  // ---------- OCR: read the text of scanned pages ----------
+  const OCR_LANGS = [["eng", "English"], ["ara", "العربية"], ["tur", "Türkçe"], ["deu", "Deutsch"], ["spa", "Español"], ["fra", "Français"]];
+  let tess = null;
+  const loadTess = () => tess || (tess = new Promise((res, rej) => { if (window.Tesseract) return res(window.Tesseract); const sc = document.createElement("script"); sc.src = "vendor/tesseract/tesseract.min.js"; sc.onload = () => res(window.Tesseract); sc.onerror = () => { tess = null; rej(new Error("OCR engine")); }; document.head.append(sc); }));
+  tools.push({ id: "ocr", group: "create", icon: "M4 7V4h3M17 4h3v3M20 17v3h-3M7 20H4v-3M8 9h8M8 12h8M8 15h5", name: "Recognise text (OCR)", desc: "Read scanned pages and make them searchable",
+    render(body, close) {
+      const ui = (document.documentElement.lang || "en").slice(0, 2);
+      const def = { ar: "ara", tr: "tur", de: "deu", es: "spa", fr: "fra" }[ui] || "eng";
+      const L = el("select", {}, ...OCR_LANGS.map(([v, n]) => el("option", { value: v, selected: v === def }, n)));
+      const L2 = el("select", {}, el("option", { value: "" }, t("None")), ...OCR_LANGS.map(([v, n]) => el("option", { value: v, selected: def !== "eng" && v === "eng" }, n)));
+      const n = api.pageCount(), cur = api.currentPage();
+      const P = el("select", {}, el("option", { value: "cur" }, t("This page ({n})", { n: cur + 1 })), ...(n > 1 ? [el("option", { value: "all" }, t("All {n} pages", { n }))] : []));
+      const layer = el("input", { type: "checkbox", checked: true });
+      const prog = el("progress", { max: 1, value: 0, hidden: true });
+      const info = el("p", { className: "muted tl-info" });
+      const out = el("textarea", { rows: 9, readOnly: true, hidden: true, className: "tl-ocr" });
+      const copy = button(t("Copy text"), () => navigator.clipboard?.writeText(out.value).then(() => toast(t("Text copied."))));
+      copy.hidden = true;
+      const go = button(t("Recognise"), async () => {
+        go.disabled = true; prog.hidden = false; prog.value = 0; info.textContent = t("Loading the text reader (one time, a few MB)…");
+        let worker;
+        try {
+          const T = await loadTess();
+          const langs = [L.value, L2.value].filter((v, k, a) => v && a.indexOf(v) === k);
+          let pageNo = 0, total = 1;
+          worker = await T.createWorker(langs.join("+"), 1, {
+            workerPath: new URL("vendor/tesseract/worker.min.js", location.href).href, corePath: new URL("vendor/tesseract/core", location.href).href,
+            langPath: new URL("vendor/tesseract/lang", location.href).href, gzip: true,
+            logger: (m) => { if (m.status === "recognizing text") prog.value = (pageNo + m.progress) / total; },
+          });
+          const list = P.value === "all" ? [...Array(n).keys()] : [cur];
+          total = list.length;
+          const texts = [];
+          let added = 0;
+          for (const i of list) {
+            if (!body.isConnected) break;
+            info.textContent = t("Reading page {a} of {b}…", { a: pageNo + 1, b: total });
+            const sz = api.pageSize(i), sc = Math.min(3, Math.max(2, 2200 / Math.max(sz.w, sz.h)));
+            const png = api.renderImage(i, sc, "png");
+            const { data } = await worker.recognize(new Blob([png], { type: "image/png" }), {}, { text: true, blocks: true });
+            texts.push((list.length > 1 ? `— ${t("Page {n}", { n: i + 1 })} —\n` : "") + (data.text || "").trim());
+            if (layer.checked) {
+              const words = [];
+              for (const b of data.blocks || []) for (const pa of b.paragraphs || []) for (const ln of pa.lines || []) for (const w of ln.words || []) {
+                if (!w.text || !w.text.trim() || w.confidence < 40) continue;
+                words.push({ text: w.text, bbox: [w.bbox.x0 / sc + sz.x0, w.bbox.y0 / sc + sz.y0, w.bbox.x1 / sc + sz.x0, w.bbox.y1 / sc + sz.y0] });
+              }
+              if (words.length) { await api.ocrAdd(i, words); added++; }
+            }
+            pageNo++; prog.value = pageNo / total;
+          }
+          out.value = texts.join("\n\n"); out.hidden = false; copy.hidden = false;
+          info.textContent = out.value.trim() ? (layer.checked && added ? t("Done. The page can now be searched (Find), and the text copied in any PDF app.") : t("Done.")) : t("No text found on this page.");
+        } catch (e) { info.textContent = t("That didn't work: {err}", { err: e.message || e }); }
+        finally { try { await worker?.terminate(); } catch (_) {} prog.hidden = true; go.disabled = false; }
+      }, true);
+      body.append(el("p", { className: "tl-lead" }, t("For scanned pages and photos of documents. Reading happens on your device; the page is never uploaded.")),
+        el("div", { className: "tl-two" }, field(t("Language of the text"), L), field(t("Second language"), L2)), field(t("Pages"), P),
+        el("label", { className: "chk" }, layer, " " + t("Make the PDF searchable (adds an invisible text layer)")),
+        el("p", { className: "muted small" }, t("The invisible layer works for Latin letters. Arabic text is shown below to copy.")),
+        prog, info, out, foot(copy, button(t("Close"), close), go));
+    } });
+
   // ---------- tiny ZIP writer (stored, no compression: PDFs are already compressed) ----------
   function zip(files) {
     const enc = new TextEncoder(), chunks = [], central = [];
