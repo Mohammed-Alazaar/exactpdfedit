@@ -31,9 +31,15 @@ export function createEngine(mupdf) {
 
   // ---------- document wrapper ----------
   class Editor {
-    constructor(bytes) {
+    constructor(bytes, password) {
       this.doc = new mupdf.PDFDocument(bytes);
-      if (this.doc.needsPassword && this.doc.needsPassword()) throw new Error("This PDF is password protected.");
+      if (this.doc.needsPassword && this.doc.needsPassword()) {
+        if (!password || !this.doc.authenticatePassword(password)) {
+          const e = new Error(password ? "Wrong password." : "This PDF is password protected.");
+          e.code = password ? "badpassword" : "password";
+          throw e;
+        }
+      }
       this.fontInfoCache = new Map();
       this.counter = 0;
       this.ownFonts = new Set(); // names of fonts this editor added (to keep our lines apart from the file's)
@@ -127,6 +133,131 @@ export function createEngine(mupdf) {
         const w = span * o.scale, h = w / ratio;
         this.placeImage(i, ref, { cx: s.x0 + s.w / 2, cy: s.y0 + s.h / 2, w, h, angle: -a, flip: 1 }, o.opacity, o.layer || "front");
       }
+    }
+
+    // ---------- form fields ----------
+    widgets(i) {
+      const out = [];
+      try {
+        this.page(i).getWidgets().forEach((w, k) => {
+          let type = "other";
+          if (w.isText()) type = "text"; else if (w.isCheckbox()) type = "checkbox"; else if (w.isRadioButton()) type = "radio";
+          else if (w.isComboBox() || w.isListBox()) type = "choice"; else if (w.isPushButton()) type = "button";
+          const f = { k, type, rect: w.getRect(), name: w.getName ? w.getName() : "", label: w.getLabel ? w.getLabel() : "", value: w.getValue(), readOnly: w.isReadOnly(), multiline: type === "text" && w.isMultiline() };
+          if (type === "choice") f.options = w.getOptions();
+          if (type === "checkbox" || type === "radio") { const v = String(w.getValue() || ""); f.checked = !!v && v !== "Off"; }
+          out.push(f);
+        });
+      } catch (_) {}
+      return out;
+    }
+    setWidget(i, k, value) {
+      const pg = this.page(i), w = pg.getWidgets()[k];
+      if (!w) throw new Error("Field not found.");
+      if (w.isText()) w.setTextValue(String(value));
+      else if (w.isComboBox() || w.isListBox()) w.setChoiceValue(String(value));
+      else if (w.isCheckbox() || w.isRadioButton()) { const v = String(w.getValue() || ""); const on = !!v && v !== "Off"; if (on !== !!value) w.toggle(); }
+      w.update();
+      // MuPDF's own field appearance can't draw Arabic and other complex scripts: draw it ourselves
+      if (w.isText() && needsShaping(String(value)) && this.writeComplex) this.fieldAppearance(i, k, String(value));
+      try { pg.update(); } catch (_) {}
+    }
+    // build a field's look (/AP /N) with our shaped-text writer, on a scratch page that is then removed
+    fieldAppearance(i, k, text) {
+      const w = this.page(i).getWidgets()[k], wo = w.getObject();
+      const r = w.getRect(), W = r[2] - r[0], H = r[3] - r[1];
+      const da = String(wo.get("DA").isString() ? wo.get("DA").asString() : "");
+      const ds = /([\d.]+)\s+Tf/.exec(da);
+      let size = ds ? +ds[1] : 0;
+      if (!size) size = Math.max(6, Math.min(12, H * 0.65));
+      const multi = w.isMultiline();
+      const at = this.pageCount();
+      const pobj = this.doc.addPage([0, 0, W, H], 0, this.doc.newDictionary(), "");
+      this.doc.insertPage(at, pobj);
+      try {
+        const lines = multi ? text.split("\n") : [text.replace(/\n/g, " ")];
+        lines.forEach((ln, n) => {
+          if (!ln.trim()) return;
+          const rtl = hasRTL(ln) && bidiRuns(ln).paraRtl;
+          const y = multi ? 2 + size * 0.95 + n * size * 1.2 : (H + size * 0.7) / 2;
+          if (needsShaping(ln)) this.writeComplex(at, ln, size, [0, 0, 0], rtl ? [W - 3, y] : [3, y], rtl ? "right" : "left", "Helvetica", { latinName: "Helvetica", arKey: "sans-400" });
+          else this.addText(at, [2, y], ln, size, [0, 0, 0], "Helvetica");
+        });
+        const po = this.doc.findPage(at);
+        const cs = po.get("Contents");
+        let ops = "";
+        if (cs.isArray()) for (let n = 0; n < cs.length; n++) ops += cs.get(n).readStream().asString() + "\n";
+        else if (!cs.isNull()) ops = cs.readStream().asString();
+        const res = po.get("Resources");
+        const xo = this.doc.addStream("/Tx BMC\nq\n" + ops + "\nQ\nEMC\n", { Type: "XObject", Subtype: "Form", BBox: [0, 0, W, H] });
+        xo.put("Resources", res);
+        let ap = wo.get("AP");
+        if (ap.isNull()) { ap = this.doc.newDictionary(); wo.put("AP", ap); }
+        ap.put("N", xo);
+        try { const af = this.doc.getTrailer().get("Root").get("AcroForm"); if (af.isDictionary()) af.put("NeedAppearances", false); } catch (_) {}
+      } finally { this.doc.deletePage(at); }
+    }
+    // ---------- highlights and comments ----------
+    addMarkup(i, type, boxes, color) {
+      const pg = this.page(i), a = pg.createAnnotation(type);
+      a.setColor(color);
+      a.setQuadPoints(boxes.map((b) => [b[0], b[1], b[2], b[1], b[0], b[3], b[2], b[3]]));
+      if (type === "Highlight") try { a.setOpacity(0.45); } catch (_) {}
+      a.update(); try { pg.update(); } catch (_) {}
+    }
+    addNote(i, pt, text, color) {
+      const pg = this.page(i), a = pg.createAnnotation("Text");
+      a.setRect([pt[0], pt[1], pt[0] + 20, pt[1] + 20]);
+      a.setContents(text); try { a.setIcon("Comment"); } catch (_) {}
+      a.setColor(color || [1, 0.8, 0]);
+      a.update(); try { pg.update(); } catch (_) {}
+    }
+    listAnnots() {
+      const out = [];
+      for (let i = 0; i < this.pageCount(); i++) {
+        try {
+          this.page(i).getAnnotations().forEach((a, k) => {
+            const type = a.getType();
+            if (/^(Widget|Popup|Link)$/.test(type)) return;
+            let contents = ""; try { contents = a.getContents() || ""; } catch (_) {}
+            let rect = null; try { rect = a.getBounds(); } catch (_) {}
+            out.push({ page: i, k: out.filter((o) => o.page === i).length, type, contents, rect });
+          });
+        } catch (_) {}
+      }
+      return out;
+    }
+    deleteAnnot(i, k) {
+      const pg = this.page(i), list = pg.getAnnotations().filter((a) => !/^(Widget|Popup|Link)$/.test(a.getType()));
+      const a = list[k]; if (!a) return;
+      pg.deleteAnnotation(a); try { pg.update(); } catch (_) {}
+    }
+    // ---------- document info ----------
+    getInfo() {
+      const keys = ["Title", "Author", "Subject", "Keywords", "Creator", "Producer", "CreationDate", "ModDate"];
+      const info = {}, d = this.doc.getTrailer().get("Info");
+      for (const k of keys) { try { const v = d.get(k); if (v.isString()) info[k] = v.asString(); } catch (_) {} }
+      let xmp = false; try { xmp = !this.doc.getTrailer().get("Root").get("Metadata").isNull(); } catch (_) {}
+      return { info, xmp };
+    }
+    // the Info dictionary as an indirect object, so changes to it are part of undo
+    infoObj() {
+      const tr = this.doc.getTrailer();
+      let d = tr.get("Info");
+      if (d.isNull()) { d = this.doc.addObject(this.doc.newDictionary()); tr.put("Info", d); }
+      else if (!d.isIndirect()) { const n = this.doc.addObject(this.doc.newDictionary()); d.forEach((v, k) => n.put(k, v)); tr.put("Info", n); d = n; }
+      return d;
+    }
+    setInfo(fields) {
+      const d = this.infoObj();
+      for (const [k, v] of Object.entries(fields)) { if (v) d.put(k, this.doc.newString(v)); else d.delete(k); }
+    }
+    clearInfo() {
+      const tr = this.doc.getTrailer();
+      const d = this.infoObj();
+      for (const k of ["Title", "Author", "Subject", "Keywords", "Creator", "Producer", "CreationDate", "ModDate", "Trapped"]) try { d.delete(k); } catch (_) {}
+      try { tr.get("Root").delete("Metadata"); } catch (_) {}
+      try { tr.get("Root").delete("PieceInfo"); } catch (_) {}
     }
 
     pageSize(i) {

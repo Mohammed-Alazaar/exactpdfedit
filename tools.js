@@ -24,7 +24,7 @@ export function installTools(api) {
   const ico = (d) => `<svg class="i" viewBox="0 0 24 24"><path d="${d}"/></svg>`;
   const tools = [];
   api.addTool = (tool) => { tools.push(tool); };
-  const GROUPS = [["pages", "Pages"], ["edit", "Edit and mark up"], ["secure", "Protect and export"], ["create", "Create and convert"]];
+  const GROUPS = [["pages", "Pages"], ["edit", "Edit and mark up"], ["review", "Check before you send"], ["secure", "Protect and export"], ["create", "Create and convert"]];
 
   function hub() {
     dlg.textContent = "";
@@ -335,6 +335,202 @@ export function installTools(api) {
   tools.push({ id: "addpage", group: "pages", icon: "M14 3H6v18h12V7zM14 3v4h4M12 11v6M9 14h6", name: "Add blank page", desc: "After the page you're viewing", action: () => $("#tPage").click() });
   tools.push({ id: "sign", group: "edit", icon: I.sign, name: "Sign", desc: "Draw, type or upload your signature", action: () => $("#tSign").click() });
   tools.push({ id: "addimg", group: "edit", icon: I.image, name: "Add image", desc: "Logo, photo or scan anywhere on a page", action: () => $("#imgfile").click() });
+
+  // ---------- Fill in a form ----------
+  tools.push({ id: "forms", group: "edit", icon: "M4 4h16v16H4zM7 8h6M7 12h10M7 16h4M15 15l2 2 3-4", name: "Fill in a form", desc: "Type into the PDF's own form fields",
+    render(body, close) {
+      const list = api.formFields();
+      if (!list.length) {
+        body.append(el("p", {}, t("This PDF has no fillable form fields.")),
+          el("p", { className: "muted" }, t("You can still fill it in: choose Add text and click where you want to type.")),
+          foot(button(t("Close"), close), button(t("Add text"), () => { close(); $("#tText").click(); }, true)));
+        return;
+      }
+      body.append(el("p", { className: "muted" }, t("You can also type straight into the fields on the page. Each change can be undone.")));
+      const wrap = el("div", { className: "tl-form" });
+      let lastPage = -1;
+      for (const f of list) {
+        if (f.page !== lastPage) { lastPage = f.page; wrap.append(el("h4", {}, t("Page {n}", { n: f.page + 1 }))); }
+        const label = f.label || f.name || t("Field");
+        let inp;
+        if (f.type === "text") { inp = el(f.multiline ? "textarea" : "input", { type: "text", value: f.value || "", rows: 3 }); inp.onchange = () => api.fillField(f.page, f.k, inp.value); }
+        else if (f.type === "choice") { inp = el("select", {}, el("option", { value: "" }, ""), ...(f.options || []).map((o) => el("option", { value: o, selected: o === f.value }, o))); inp.onchange = () => api.fillField(f.page, f.k, inp.value); }
+        else { inp = el("input", { type: f.type === "radio" ? "radio" : "checkbox", checked: f.checked, name: f.type === "radio" ? "r-" + f.name : undefined }); inp.onchange = () => api.fillField(f.page, f.k, inp.checked); }
+        const go = el("button", { type: "button", className: "lnk", title: t("Show on the page"), onclick: () => { close(); api.goPage(f.page); } }, "↗");
+        wrap.append(f.type === "checkbox" || f.type === "radio" ? el("label", { className: "chk tl-fr" }, inp, " " + label, go) : el("label", { className: "tl-f tl-fr" }, el("span", {}, label, go), inp));
+      }
+      body.append(wrap, foot(button(t("Done"), close, true)));
+    } });
+
+  // ---------- Highlights and comments ----------
+  const ANN = { Highlight: "Highlight", Underline: "Underline", StrikeOut: "Strike out", Squiggly: "Underline", Text: "Comment", FreeText: "Text note", Ink: "Drawing", Square: "Shape", Circle: "Shape", Line: "Line", Stamp: "Stamp" };
+  tools.push({ id: "comments", group: "edit", icon: "M15 4l5 5-9 9H6v-5zM4 21h9", name: "Highlight and comment", desc: "Mark text and leave notes others can read",
+    render(body, close) {
+      const has = api.hasSelection();
+      const mark = (type) => { close(); api.markSelection(type); };
+      body.append(el("p", { className: "muted" }, has ? t("Mark the text you selected:") : t("Select some text first (click a line, or drag a box around several), then come back here. On a computer you can also right-click text.")),
+        row(...[["Highlight", "Highlight"], ["Underline", "Underline"], ["StrikeOut", "Strike out"]].map(([k, n]) => { const b = button(t(n), () => mark(k)); b.disabled = !has; return b; })),
+        el("p", { className: "muted small" }, t("To add a comment, right-click the page where it should go and choose Add comment.")));
+      const box = el("div", { className: "tl-ann" });
+      const draw = () => {
+        box.textContent = "";
+        const list = api.listAnnots();
+        box.append(el("h4", {}, t("In this PDF ({n})", { n: list.length })));
+        if (!list.length) { box.append(el("p", { className: "muted" }, t("No highlights or comments yet."))); return; }
+        const perPage = new Map();
+        for (const a of list) {
+          const idx = perPage.get(a.page) || 0; perPage.set(a.page, idx + 1);
+          box.append(el("div", { className: "tl-ar" },
+            el("span", {}, el("b", {}, t(ANN[a.type] || a.type)), " · " + t("Page {n}", { n: a.page + 1 }) + (a.contents ? " · “" + (a.contents.length > 60 ? a.contents.slice(0, 59) + "…" : a.contents) + "”" : "")),
+            button(t("Show"), () => { close(); api.goPage(a.page); }),
+            button(t("Delete"), async () => { await api.deleteAnnot(a.page, idx); draw(); })));
+        }
+      };
+      draw();
+      body.append(box, foot(button(t("Close"), close)));
+    } });
+
+  // ---------- Compare with the original ----------
+  tools.push({ id: "compare", group: "review", icon: "M4 4h7v16H4zM13 4h7v16h-7zM8 9v6M16 10h2", name: "Compare with original", desc: "Your edits next to the file as you opened it",
+    render(body, close) {
+      let i = api.currentPage();
+      const n = api.pageCount(), on = api.originalPages();
+      const lab = el("span", { className: "muted" });
+      const L = el("figure", { className: "cmp-f" }), R = el("figure", { className: "cmp-f" });
+      const urls = [];
+      const show = async () => {
+        lab.textContent = t("Page {a} of {b}", { a: i + 1, b: n });
+        const w = Math.min(360, (body.clientWidth || 700) / 2 - 20), sz = api.ed().pageSize(i), sc = Math.max(0.3, (w * (window.devicePixelRatio || 1)) / sz.w);
+        const a = api.renderOriginal(i, sc), b = api.render(i, sc);
+        L.textContent = ""; R.textContent = "";
+        const img = async (r, f) => { if (!r) { f.append(el("p", { className: "muted" }, t("This page is new."))); return; } const u = await api.pngURL(r.png); urls.push(u); f.append(el("img", { src: u, alt: "" })); };
+        await img(a, L); await img(b, R);
+        L.append(el("figcaption", {}, t("Original"))); R.append(el("figcaption", {}, t("With your edits")));
+      };
+      body.append(row(button("‹", () => { if (i > 0) { i--; show(); } }), lab, button("›", () => { if (i < n - 1) { i++; show(); } })),
+        ...(n !== on ? [el("p", { className: "muted small" }, t("Pages were added, removed or moved, so page numbers may not line up."))] : []),
+        el("div", { className: "cmp" }, L, R), foot(button(t("Close"), close)));
+      setTimeout(show, 20);
+      body.closest("dialog").addEventListener("close", () => urls.forEach((u) => URL.revokeObjectURL(u)), { once: true });
+    } });
+
+  // ---------- Preview the file you'll download ----------
+  tools.push({ id: "preview", group: "review", icon: "M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 100-6 3 3 0 000 6z", name: "Preview", desc: "See the finished PDF exactly as it will download",
+    render(body, close) {
+      const list = el("div", { className: "pv" });
+      const note = el("p", { className: "muted" }, t("Building the PDF…"));
+      body.append(note, list, foot(button(t("Back to editing"), close), button(t("Download"), () => { close(); api.downloadEdited(); }, true)));
+      const urls = [];
+      body.closest("dialog").addEventListener("close", () => urls.forEach((u) => URL.revokeObjectURL(u)), { once: true });
+      setTimeout(async () => {
+        let doc;
+        try { const m = api.mupdf(); doc = new m.PDFDocument(api.buildBytes()); } catch (e) { note.textContent = t("That didn't work: {err}", { err: e.message || e }); return; }
+        const n = doc.countPages(), max = Math.min(n, 60);
+        note.textContent = n > max ? t("Showing the first {a} of {b} pages.", { a: max, b: n }) : t("{n} page(s). This is the file you'll get.", { n });
+        for (let k = 0; k < max; k++) {
+          if (!body.isConnected) break;
+          const pg = doc.loadPage(k), b = pg.getBounds(), sc = Math.min(2, (620 * (window.devicePixelRatio || 1)) / (b[2] - b[0]));
+          const pix = pg.toPixmap([sc, 0, 0, sc, 0, 0], api.mupdf().ColorSpace.DeviceRGB, false, true);
+          const u = await api.pngURL(pix.asPNG()); urls.push(u);
+          list.append(el("figure", {}, el("img", { src: u, alt: t("Page {n}", { n: k + 1 }) }), el("figcaption", {}, String(k + 1))));
+          try { pix.destroy(); pg.destroy(); } catch (_) {}
+          await new Promise((r) => setTimeout(r, 0));
+        }
+        try { doc.destroy(); } catch (_) {}
+      }, 30);
+    } });
+
+  // ---------- Document info and hidden data ----------
+  tools.push({ id: "info", group: "review", icon: "M12 22a10 10 0 100-20 10 10 0 000 20zM12 11v6M12 7h.01", name: "Document info and hidden data", desc: "See or remove author, app and dates stored in the file",
+    render(body, close) {
+      const draw = () => {
+        body.textContent = "";
+        const { info, xmp } = api.getInfo();
+        const ed = {};
+        for (const k of ["Title", "Author", "Subject", "Keywords"]) {
+          const inp = el("input", { type: "text", value: info[k] || "" }); ed[k] = inp;
+          body.append(field(t(k), inp));
+        }
+        const fmt = (v) => { const m = /^D:(\d{4})(\d{2})?(\d{2})?(\d{2})?(\d{2})?/.exec(v || ""); return m ? `${m[1]}-${m[2] || "01"}-${m[3] || "01"}${m[4] ? ` ${m[4]}:${m[5] || "00"}` : ""}` : v || "—"; };
+        const ro = [[t("Made with"), info.Creator], [t("PDF made by"), info.Producer], [t("Created"), fmt(info.CreationDate)], [t("Changed"), fmt(info.ModDate)]];
+        body.append(el("dl", { className: "tl-dl" }, ...ro.flatMap(([a, b]) => [el("dt", {}, a), el("dd", {}, b || "—")])),
+          ...(xmp ? [el("p", { className: "muted small" }, t("This file also carries an XMP metadata block (more hidden info)."))] : []),
+          el("p", { className: "muted small" }, t("PDFs often keep the author's name, the app and the dates. Remove them before sharing if you'd rather not show them.")),
+          foot(button(t("Remove all hidden info"), () => { if (api.metaOp("Remove hidden data", () => api.clearInfo(), t("Hidden info removed. Undo brings it back."))) draw(); }),
+            button(t("Save info"), () => { const f = {}; for (const k in ed) f[k] = ed[k].value.trim(); if (api.metaOp("Edit document info", () => api.setInfo(f), t("Document info saved."))) close(); }, true)));
+      };
+      draw();
+    } });
+
+  // ---------- Password ----------
+  tools.push({ id: "password", group: "secure", icon: "M6 11h12v10H6zM8 11V7a4 4 0 018 0v4", name: "Password protect", desc: "Only people with the password can open it",
+    action: () => { if (!api.ed()) { toast(t("Open a PDF first.")); return; } api.downloadEdited({ password: "" }); } });
+  tools.push({ id: "strip", group: "secure", icon: "M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14", name: "Remove hidden info", desc: "Download without author, app and dates",
+    action: () => { if (!api.ed()) { toast(t("Open a PDF first.")); return; } api.downloadEdited({ strip: true }); } });
+
+  // ---------- Images to PDF ----------
+  async function imageBytes(f) {
+    // re-encode through a canvas: turns any picture the browser can show into JPEG/PNG and applies phone rotation
+    const bmp = await createImageBitmap(f, { imageOrientation: "from-image" });
+    const c = document.createElement("canvas"); c.width = bmp.width; c.height = bmp.height;
+    const png = /png|gif|svg/i.test(f.type);
+    const ctx = c.getContext("2d"); if (!png) { ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height); }
+    ctx.drawImage(bmp, 0, 0);
+    const blob = await new Promise((r) => c.toBlob(r, png ? "image/png" : "image/jpeg", 0.92));
+    return { data: new Uint8Array(await blob.arrayBuffer()), w: bmp.width, h: bmp.height };
+  }
+  async function buildImagesPdf(files, size) {
+    const m = api.mupdf(), doc = new m.PDFDocument();
+    for (const f of files) {
+      const im = await imageBytes(f), img = new m.Image(im.data);
+      let pw, ph;
+      const iw = im.w * 0.75, ih = im.h * 0.75; // 96 dpi
+      if (size === "fit") { pw = iw; ph = ih; } else { const A4 = [595.28, 841.89]; [pw, ph] = iw > ih ? [A4[1], A4[0]] : A4; }
+      const mg = size === "fit" ? 0 : 28, s = Math.min((pw - 2 * mg) / iw, (ph - 2 * mg) / ih, size === "fit" ? 1 : 2);
+      const w = iw * s, h = ih * s, x = (pw - w) / 2, y = (ph - h) / 2;
+      const res = doc.newDictionary(), xo = doc.newDictionary();
+      xo.put("Im0", doc.addImage(img)); res.put("XObject", xo);
+      const pg = doc.addPage([0, 0, pw, ph], 0, res, `q ${w.toFixed(2)} 0 0 ${h.toFixed(2)} ${x.toFixed(2)} ${y.toFixed(2)} cm /Im0 Do Q`);
+      doc.insertPage(-1, pg);
+    }
+    const out = doc.saveToBuffer("garbage=compact,compress").asUint8Array().slice();
+    try { doc.destroy(); } catch (_) {}
+    return out;
+  }
+  tools.push({ id: "img2pdf", group: "create", icon: "M3 5h12v14H3zM7 11a2 2 0 100-4 2 2 0 000 4zM15 15l-4-4-8 7M17 9h4M19 7v4", name: "JPG or PNG to PDF", desc: "Turn photos or scans into one PDF", needsDoc: false,
+    render(body, close) { imgUI(body, close, []); } });
+  function imgUI(body, close, start) {
+    let files = start.slice();
+    const list = el("ol", { className: "tl-imgs" });
+    const inp = el("input", { type: "file", accept: "image/*", multiple: true, hidden: true });
+    const size = el("select", {}, el("option", { value: "a4" }, t("A4 pages")), el("option", { value: "fit" }, t("Same size as each picture")));
+    const draw = () => {
+      list.textContent = "";
+      files.forEach((f, k) => {
+        const u = URL.createObjectURL(f);
+        list.append(el("li", {}, el("img", { src: u, alt: "", onload: () => URL.revokeObjectURL(u) }), el("span", {}, f.name),
+          button("↑", () => { if (k) { [files[k - 1], files[k]] = [files[k], files[k - 1]]; draw(); } }),
+          button("×", () => { files.splice(k, 1); draw(); })));
+      });
+      go.disabled = !files.length;
+    };
+    inp.onchange = () => { files.push(...inp.files); inp.value = ""; draw(); };
+    const go = button(api.ed() ? t("Add as pages to this PDF") : t("Make PDF"), async () => {
+      go.disabled = true;
+      try {
+        const bytes = await buildImagesPdf(files, size.value);
+        close();
+        if (api.ed()) api.pageOp("Add page", () => { const at = api.pageCount(); api.mergeFrom(bytes, at); return at; }, t("{n} picture(s) added as pages.", { n: files.length }), (k) => k);
+        else api.openBytes(bytes, (files.length === 1 ? files[0].name.replace(/\.[^.]+$/, "") : "pictures") + ".pdf");
+      } catch (e) { go.disabled = false; toast(t("That didn't work: {err}", { err: e.message || e })); }
+    }, true);
+    body.append(el("p", { className: "muted" }, t("Pick one or more pictures. They stay on your device.")), inp,
+      row(button(t("Choose pictures…"), () => inp.click()), field(t("Page size"), size)), list,
+      foot(button(t("Cancel"), close), go));
+    draw();
+    if (!start.length) setTimeout(() => { if (inp.isConnected) inp.click(); }, 50);
+  }
+  api.imagesToPdf = (files) => { open("img2pdf"); const body = dlg.querySelector(".dlg-b"); body.textContent = ""; imgUI(body, () => dlg.close(), files); };
 
   // ---------- tiny ZIP writer (stored, no compression: PDFs are already compressed) ----------
   function zip(files) {
