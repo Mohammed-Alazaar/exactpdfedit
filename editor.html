@@ -21,6 +21,9 @@
 <meta name="twitter:image" content="https://www.exactpdfedit.com/assets/og-image.png?v=1">
 <link rel="canonical" href="https://www.exactpdfedit.com/editor">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#1b1c1e">
+<link rel="apple-touch-icon" href="/assets/icon-192.png">
 <script src="/assets/i18n.js"></script>
 <script src="/assets/theme.js"></script>
 <script src="/assets/clarity.js"></script>
@@ -342,6 +345,14 @@ body.mode-addtext .fw,body.mode-addimage .fw{pointer-events:none}
 .tl-imgs{max-height:40vh;overflow:auto;padding-left:22px}.tl-imgs li{display:flex;align-items:center;gap:8px;margin:4px 0}.tl-imgs img{width:46px;height:46px;object-fit:cover;border-radius:6px;border:1px solid var(--line)}
 .tl-imgs span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13.5px}.tl-imgs button{border:1px solid var(--line);min-height:30px;width:30px;padding:0;justify-content:center}
 @media (max-width:700px){.cmp{grid-template-columns:1fr}}
+#redbar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(22px + env(safe-area-inset-bottom));z-index:40;display:flex;align-items:center;gap:12px;background:#111;color:#fff;border-radius:12px;padding:10px 10px 10px 16px;box-shadow:0 12px 30px rgba(0,0,0,.4);font-size:14px;max-width:calc(100vw - 24px)}
+#redbar button{min-height:34px;padding:0 14px}
+body.mode-redact .ov{cursor:crosshair}body.mode-redact .run,body.mode-redact .img,body.mode-redact .tbox,body.mode-redact .fw{pointer-events:none}
+body.mode-redact .ov{touch-action:none}body.mode-redact .drag{background:rgba(0,0,0,.55);border:1px solid #000}
+@media (max-width:700px){#redbar{bottom:calc(76px + env(safe-area-inset-bottom));font-size:13px}}
+.tl-radio{display:flex;flex-direction:column;gap:8px;margin:8px 0}.tl-radio .chk{display:flex;gap:8px;align-items:baseline;font-size:14px}
+.tl-ocr{width:100%;box-sizing:border-box;font:13px/1.45 ui-monospace,monospace;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);padding:8px;margin-top:8px}
+.tools-dlg progress{width:100%;height:8px;margin-top:8px;accent-color:var(--red)}
 </style>
 </head>
 <body class="mode-edit">

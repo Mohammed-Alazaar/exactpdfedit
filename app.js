@@ -878,7 +878,7 @@ function bindOverlay(p) {
       drag = { start: pt, r, kind: "marquee", shift: e.shiftKey }; p.ov.setPointerCapture(e.pointerId);
       return;
     }
-    if ((mode === "addimage" && pendingImage) || mode === "addtext") {
+    if ((mode === "addimage" && pendingImage) || mode === "addtext" || mode === "redact") {
       e.preventDefault();
       if (editing) { closeEditor(true); if (mode !== "addtext") return; }
       const pt = ptOf(p, e);
@@ -896,6 +896,11 @@ function bindOverlay(p) {
     if (!drag) return;
     const a = drag.start, b = ptOf(p, e), kind = drag.kind, shift = drag.shift; drag.r.remove(); drag = null;
     let rect = [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])];
+    if (kind === "redact") {
+      if ((rect[2] - rect[0]) * zoom < 4 || (rect[3] - rect[1]) * zoom < 4) return;
+      doOp(p, "Redact", () => ed.redactAreas(p.i, [rect]), t("Blacked out. What was under the box is removed from the file, not just covered."));
+      return;
+    }
     if (kind === "marquee") { if ((rect[2] - rect[0]) * zoom > 6 || (rect[3] - rect[1]) * zoom > 6) { marqueeSelect(p, rect, shift); p._noClick = true; } return; }
     const small = rect[2] - rect[0] < 12;
     if (kind === "addtext") { newTextBox(p, small ? [a[0], a[1], a[0], a[1]] : rect, small); return; }
@@ -1364,7 +1369,7 @@ window.addEventListener("keydown", (e) => {
     select(null);
   } else if (!mod && ed) {
     if (e.key === "e") setMode("edit"); else if (e.key === "t") $("#tText").click(); else if (e.key === "i") $("#imgfile").click();
-    else if (e.key === "Escape") { select(null); setMode("edit"); pendingImage = null; }
+    else if (e.key === "Escape") { select(null); setMode("edit"); pendingImage = null; redactBar(false); }
   }
 });
 // show the right shortcut names for this computer
@@ -1420,6 +1425,10 @@ function afterOpen(bytes) {
   else curRecent = null;
   flashRuns(1800);
   setTimeout(() => startTour(), phone() ? 3500 : 1900);
+  setTimeout(() => { // a scanned file has pictures but no text: point to OCR
+    const p = pages[0];
+    if (p && p.data && !p.data.runs.length && p.data.images.length) toast(t("This page looks scanned. Tools › Recognise text (OCR) can read it."), 7000);
+  }, 2600);
 }
 async function openRecent(id) {
   try {
@@ -2019,7 +2028,8 @@ const OPNAME = { "Edit text": "Edited text", "Delete text": "Deleted text", "Mov
   "Flip image": "Flipped image", "Image opacity": "Changed opacity", "Bring to front": "Image to front", "Send to back": "Image to back", "Paste image": "Pasted image",
   "Add page": "Added page", "Delete page": "Deleted page", "Edit paragraph": "Edited paragraph",
   Highlight: "Highlighted", Underline: "Underlined", StrikeOut: "Struck out", "Add comment": "Added comment", "Delete comment": "Deleted comment", "Fill in field": "Filled in a field",
-  "Edit document info": "Edited document info", "Remove hidden data": "Removed hidden data" };
+  "Edit document info": "Edited document info", "Remove hidden data": "Removed hidden data",
+  Redact: "Blacked out", "Make searchable": "Made searchable" };
 function histPre(p, label) {
   const it = sel && sel.item;
   return { label, page: p.i, bbox: it && it.bbox ? it.bbox.slice() : null, detail: it && typeof it.text === "string" ? it.text : it && it.meta ? it.meta.text : "" };
@@ -2257,6 +2267,37 @@ document.addEventListener("paste", (e) => {
   if (/pdf$/i.test(f.type) || /\.pdf$/i.test(f.name)) { e.preventDefault(); openFile(f); }
   else if (/^image\//.test(f.type)) { e.preventDefault(); if (ed) startImage(f); else TOOLS.imagesToPdf([f]); }
 });
+
+// ---- black out (redact) ----
+function redactBar(on) {
+  let b = $("#redbar");
+  if (!on) { b?.remove(); if (mode === "redact") setMode("edit"); return; }
+  if (!ed) { toast(t("Open a PDF first.")); return; }
+  setMode("redact");
+  if (!b) {
+    b = el("div", { id: "redbar", role: "status" }, el("span", {}, t("Drag boxes over anything to black out. It is removed from the file, not just covered.")),
+      el("button", { type: "button", className: "primary", onclick: () => redactBar(false) }, t("Done")));
+    document.body.append(b);
+  }
+}
+async function redactAll(text) {
+  if (!ed || !text) return 0;
+  closeEditor(true); select(null);
+  let n = 0, first = -1;
+  try {
+    try { ed.doc.beginOperation("Redact"); } catch (_) {}
+    for (let i = 0; i < ed.pageCount(); i++) { const b = ed.searchBoxes(i, text); if (b.length) { ed.redactAreas(i, b); n += b.length; if (first < 0) first = i; } }
+    try { ed.doc.endOperation(); } catch (_) {}
+    ed.afterOp();
+  } catch (e) { try { ed.doc.abandonOperation(); } catch (_) {} ed.abandonOp(); toast(t("That didn't work: {err}", { err: e.message || e })); return 0; }
+  if (!n) return 0;
+  ed.fontInfoCache.clear();
+  markDirty(); updateUndo();
+  histPush({ label: "Redact", page: first, bbox: null, detail: text });
+  rerenderAll();
+  return n;
+}
+async function ocrAdd(i, words) { return doOp(pages[i], "Make searchable", () => ed.addOcrText(i, words)); }
 const TOOLS = installTools({
   t, toast, el, $,
   ed: () => ed, fileName: () => fileName, currentPage: () => (pages.length ? currentPage() : 0),
@@ -2278,6 +2319,38 @@ const TOOLS = installTools({
   originalPages: () => { const o = originalEditor(); return o ? o.pageCount() : 0; },
   pageCount: () => ed.pageCount(), pngURL, mupdf: () => mupdf,
   openBytes: (b, n) => openBytes(b, n), isDirty: () => dirty, wasEncrypted: () => wasEncrypted,
+  redactBar, redactAll, countMatches: (text) => { let n = 0; for (let i = 0; i < ed.pageCount(); i++) n += ed.searchBoxes(i, text).length; return n; },
+  compress: (level) => EngineMod.compressPdf(mupdf, buildBytes(), level), outName: () => outName(),
+  renderImage: (i, scale, type, q) => ed.renderImage(i, scale, type, q), pageSize: (i) => ed.pageSize(i),
+  pageHasText: (i) => { const p = pages[i]; return p && p.data ? p.data.runs.length > 0 : null; },
+  ocrAdd, share: () => (canShareFiles ? shareDoc() : $("#dl").click()), canShare: () => canShareFiles,
 });
 EPE.tools = TOOLS;
 $("#tTools").onclick = () => TOOLS.openTools();
+
+// ---- works offline (service worker), opens PDFs from the OS and the share sheet ----
+if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+  addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));
+}
+async function whenEngine() { while (!Engine) await new Promise((r) => setTimeout(r, 150)); }
+if ("launchQueue" in window) {
+  window.launchQueue.setConsumer(async (lp) => {
+    const h = lp.files && lp.files[0]; if (!h) return;
+    await whenEngine(); const f = await h.getFile(); openFile(f);
+  });
+}
+if (new URLSearchParams(location.search).get("shared") === "1" && "caches" in window) {
+  (async () => {
+    try {
+      const c = await caches.open("epe-share"), r = await c.match("/shared-file");
+      if (!r) return;
+      const name = decodeURIComponent(r.headers.get("x-name") || "shared.pdf"), type = r.headers.get("content-type") || "";
+      const bytes = new Uint8Array(await r.arrayBuffer());
+      await c.delete("/shared-file");
+      history.replaceState(null, "", location.pathname);
+      await whenEngine();
+      if (/^image\//.test(type)) TOOLS.imagesToPdf([new File([bytes], name, { type })]);
+      else openBytes(bytes, name);
+    } catch (_) {}
+  })();
+}

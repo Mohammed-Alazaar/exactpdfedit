@@ -232,6 +232,44 @@ export function createEngine(mupdf) {
       const a = list[k]; if (!a) return;
       pg.deleteAnnotation(a); try { pg.update(); } catch (_) {}
     }
+    // ---------- true redaction: the content under each box is removed, not just covered ----------
+    redactAreas(i, rects) {
+      const pg = this.page(i);
+      for (const r of rects) { const a = pg.createAnnotation("Redact"); a.setRect(r); }
+      pg.applyRedactions(true, 2, 1, 0);
+      try { pg.update(); } catch (_) {}
+    }
+    // every place a word or phrase appears on a page, as boxes
+    searchBoxes(i, text) {
+      if (!text) return [];
+      const st = this.page(i).toStructuredText("preserve-whitespace");
+      try {
+        return st.search(text).map((quads) => {
+          const xs = [], ys = [];
+          for (const q of quads) { for (let k = 0; k < 8; k += 2) { xs.push(q[k]); ys.push(q[k + 1]); } }
+          return [Math.min(...xs) - 0.5, Math.min(...ys) - 0.5, Math.max(...xs) + 0.5, Math.max(...ys) + 0.5];
+        });
+      } finally { try { st.destroy(); } catch (_) {} }
+    }
+    // a page as a JPEG or PNG picture
+    renderImage(i, scale, type = "jpeg", quality = 88) {
+      const pix = this.page(i).toPixmap([scale, 0, 0, scale, 0, 0], mupdf.ColorSpace.DeviceRGB, type === "png", false);
+      try { return (type === "png" ? pix.asPNG() : pix.asJPEG(quality)).slice(); } finally { try { pix.destroy(); } catch (_) {} }
+    }
+    // add recognised (OCR) words as invisible text, so the page can be searched and copied
+    addOcrText(i, words) {
+      const { obj, m } = this.toPdf(i);
+      const key = this.addBase14(obj, "Helvetica");
+      let ops = "";
+      for (const w of words) {
+        const enc = this.encodeLatin(w.text, "Helvetica", 1);
+        if (!enc.width || enc.missing.length) continue;
+        const h = w.bbox[3] - w.bbox[1], size = Math.max(1, h * 0.9), sx = (w.bbox[2] - w.bbox[0]) / (enc.width * size);
+        ops += textOps(key, size, null, m, [w.bbox[0], w.bbox[3] - h * 0.2], enc.hex).replace(" 0 Tr ", " 3 Tr ").replace(" 100 Tz ", ` ${n4(Math.max(0.2, Math.min(5, sx)) * 100)} Tz `);
+      }
+      this.appendContent(obj, ops);
+    }
+
     // ---------- document info ----------
     getInfo() {
       const keys = ["Title", "Author", "Subject", "Keywords", "Creator", "Producer", "CreationDate", "ModDate"];
@@ -1139,6 +1177,51 @@ function b64(s) { const u = new TextEncoder().encode(s); let bin = ""; for (cons
 function unb64(s) { const bin = atob(s); const u = new Uint8Array(bin.length); for (let k = 0; k < bin.length; k++) u[k] = bin.charCodeAt(k); return new TextDecoder().decode(u); }
 function latin1(d) { let s = ""; for (let k = 0; k < d.length; k += 8192) s += String.fromCharCode.apply(null, d.subarray(k, k + 8192)); return s; }
 // fitz image transform (unit square -> page space, (0,0) = image top-left) -> centre/size/angle
+// Make a PDF smaller: recompress big pictures as JPEG at a lower resolution, drop unused objects.
+// level: "light" (only clean up), "medium" (max 2000 px, quality 75), "strong" (max 1400 px, quality 60)
+export function compressPdf(mupdf, bytes, level = "medium") {
+  const doc = new mupdf.PDFDocument(bytes);
+  let changed = 0;
+  try {
+    if (level !== "light") {
+      const maxSide = level === "strong" ? 1400 : 2000, q = level === "strong" ? 60 : 75;
+      const n = doc.countObjects();
+      for (let k = 1; k < n; k++) {
+        let obj;
+        try { obj = doc.newIndirect(k); if (!obj.isStream()) continue; } catch (_) { continue; }
+        try {
+          const d = obj.resolve();
+          if (d.get("Subtype").toString() !== "/Image") continue;
+          if (d.get("ImageMask").toString() === "true" || !d.get("SMask").isNull() || !d.get("Mask").isNull()) continue;
+          const W = d.get("Width").asNumber(), H = d.get("Height").asNumber();
+          if (W * H < 160000) continue;
+          const raw = obj.readRawStream().asUint8Array().length;
+          const img = doc.loadImage(obj);
+          let pix = img.toPixmap();
+          const cs = pix.getColorSpace();
+          const gray = cs && cs.getNumberOfComponents() === 1;
+          if (!gray && cs && cs.getNumberOfComponents() !== 3) pix = pix.convertToColorSpace(mupdf.ColorSpace.DeviceRGB);
+          else if (pix.getAlpha()) pix = pix.convertToColorSpace(gray ? mupdf.ColorSpace.DeviceGray : mupdf.ColorSpace.DeviceRGB);
+          const s = Math.min(1, maxSide / Math.max(W, H));
+          const nw = Math.max(1, Math.round(W * s)), nh = Math.max(1, Math.round(H * s));
+          if (s < 1) pix = pix.warp([[0, 0], [W, 0], [W, H], [0, H]], nw, nh);
+          const jpg = pix.asJPEG(q).slice();
+          if (jpg.length >= raw * 0.9) continue;
+          obj.writeRawStream(jpg);
+          d.put("Filter", doc.newName("DCTDecode"));
+          d.put("Width", nw); d.put("Height", nh); d.put("BitsPerComponent", 8);
+          d.put("ColorSpace", doc.newName(gray ? "DeviceGray" : "DeviceRGB"));
+          for (const key of ["DecodeParms", "Decode", "Length1"]) try { d.delete(key); } catch (_) {}
+          changed++;
+        } catch (_) { /* leave this picture as it is */ }
+      }
+    }
+    try { doc.subsetFonts(); } catch (_) {}
+    const out = doc.saveToBuffer("garbage=deduplicate,compress,compress-images,compress-fonts").asUint8Array().slice();
+    return { bytes: out, images: changed };
+  } finally { try { doc.destroy(); } catch (_) {} }
+}
+
 export function imageGeom(t) {
   const [a, b, c, d, e, f] = t;
   const w = Math.hypot(a, b), h = Math.hypot(c, d);
