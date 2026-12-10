@@ -517,7 +517,11 @@ export const UC_UI = {
 import DE from "./i18n/de.mjs";
 import ES from "./i18n/es.mjs";
 import FR from "./i18n/fr.mjs";
+import { MORE } from "./layout.mjs";
 for (const slug of Object.keys(PAGES)) { PAGES[slug].de = DE.uc[slug]; PAGES[slug].es = ES.uc[slug]; PAGES[slug].fr = FR.uc[slug]; }
+// Tool pages added December 2026: slug -> editor tool opened by the page.
+const MORE_TOOL = { "merge-pdf": "merge", "split-pdf": "split", "compress-pdf": "compress", "redact-pdf": "redact", "pdf-to-jpg": "pdf2img", "jpg-to-pdf": "img2pdf", "ocr-pdf": "ocr", "password-protect-pdf": "password", "remove-pdf-password": "", "remove-pdf-metadata": "info", "add-page-numbers-to-pdf": "numbers", "highlight-pdf": "comments", "compare-pdf": "compare", "organize-pdf-pages": "organize", "find-and-replace-in-pdf": "find" };
+for (const [slug, tool] of Object.entries(MORE_TOOL)) PAGES[slug] = { tool, ...Object.fromEntries(Object.entries(MORE).map(([l, m]) => [l, m.uc[slug]])) };
 UC_UI.de = DE.ucui;
 UC_UI.es = ES.ucui;
 UC_UI.fr = FR.ucui;

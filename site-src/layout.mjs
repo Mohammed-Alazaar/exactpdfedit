@@ -2,6 +2,12 @@
 import DE from "./i18n/de.mjs";
 import ES from "./i18n/es.mjs";
 import FR from "./i18n/fr.mjs";
+import MORE_EN from "./i18n/more-en.mjs";
+import MORE_AR from "./i18n/more-ar.mjs";
+import MORE_TR from "./i18n/more-tr.mjs";
+import MORE_DE from "./i18n/more-de.mjs";
+import MORE_ES from "./i18n/more-es.mjs";
+import MORE_FR from "./i18n/more-fr.mjs";
 import TP_LOGO from "./techparadice-logo.mjs";
 // Canonical host: Vercel serves www and 308-redirects the bare domain to it, so every canonical,
 // hreflang, sitemap and llms.txt URL must use www (a canonical that redirects confuses crawlers).
@@ -31,6 +37,20 @@ export const TOOLS = [
   { slug: "edit-turkish-pdf", t: { en: "Edit Turkish PDF", ar: "تعديل PDF تركي", tr: "Türkçe PDF düzenleme" } },
 ];
 for (const t of TOOLS) { t.t.de = DE.tools[t.slug]; t.t.es = ES.tools[t.slug]; t.t.fr = FR.tools[t.slug]; }
+// Tool pages added December 2026 (texts in i18n/more-<lang>.mjs).
+export const MORE = { en: MORE_EN, ar: MORE_AR, tr: MORE_TR, de: MORE_DE, es: MORE_ES, fr: MORE_FR };
+for (const slug of Object.keys(MORE_EN.names)) TOOLS.push({ slug, t: Object.fromEntries(Object.entries(MORE).map(([l, m]) => [l, m.names[slug]])) });
+// The footer lists only the most searched tools; the home page lists them all.
+const FOOT = ["edit-text-in-pdf", "sign-pdf", "fill-pdf-form", "edit-arabic-pdf", "merge-pdf", "split-pdf", "compress-pdf", "pdf-to-jpg", "jpg-to-pdf", "ocr-pdf", "redact-pdf", "add-watermark-to-pdf"];
+const ALL_TOOLS = { en: "All tools", ar: "كل الأدوات", tr: "Tüm araçlar", de: "Alle Werkzeuge", es: "Todas las herramientas", fr: "Tous les outils" };
+const IMG_DZ = {
+  en: ["Choose images", "or drop JPG or PNG pictures here. They stay on your device.", "Please choose JPG or PNG pictures."],
+  ar: ["اختر صورًا", "أو اسحب صور JPG أو PNG إلى هنا. تبقى على جهازك.", "يرجى اختيار صور JPG أو PNG."],
+  tr: ["Resim seçin", "veya JPG ya da PNG resimleri buraya bırakın. Cihazınızda kalırlar.", "Lütfen JPG veya PNG resimler seçin."],
+  de: ["Bilder wählen", "oder JPG- bzw. PNG-Bilder hierher ziehen. Sie bleiben auf Ihrem Gerät.", "Bitte wählen Sie JPG- oder PNG-Bilder."],
+  es: ["Elegir imágenes", "o suelta aquí imágenes JPG o PNG. Se quedan en tu dispositivo.", "Elige imágenes JPG o PNG."],
+  fr: ["Choisir des images", "ou déposez ici des images JPG ou PNG. Elles restent sur votre appareil.", "Veuillez choisir des images JPG ou PNG."],
+};
 
 export const UI = {
   en: {
@@ -198,7 +218,7 @@ export function footer(lang, alt) {
     <div class="cols cols5">
       <div><a class="brand" href="${P}/"><b>T</b><span>Exact<i>PDF</i>Edit</span></a><p class="muted" style="margin:12px 0 0;max-width:36ch">${esc(u.tagline)}</p>${alt ? langSwitch(lang, alt) : ""}</div>
       <div><h4>${esc(u.product)}</h4><ul><li><a href="/editor">${esc(u.editor)}</a></li><li><a href="${P}/#features">${esc(u.features)}</a></li>${BLOG_LANGS.includes(lang) ? `<li><a href="${P}/blog">${esc(u.blog)}</a></li>` : ""}<li><a href="/files">${esc(u.myfiles)}</a></li></ul></div>
-      <div><h4>${esc(u.tools)}</h4><ul>${TOOLS.map((t) => `<li><a href="${P}/${t.slug}">${esc(t.t[lang])}</a></li>`).join("")}</ul></div>
+      <div><h4>${esc(u.tools)}</h4><ul>${TOOLS.filter((t) => FOOT.includes(t.slug)).map((t) => `<li><a href="${P}/${t.slug}">${esc(t.t[lang])}</a></li>`).join("")}<li><a href="${P}/#tools">${esc(ALL_TOOLS[lang])} →</a></li></ul></div>
       <div><h4>${esc(u.legal)}</h4><ul><li><a href="/privacy">${esc(u.privacy)}</a></li><li><a href="/terms">${esc(u.terms)}</a></li><li><a href="/licenses">${esc(u.licenses)}</a></li><li><a href="/imprint">${esc(u.imprint)}</a></li><li><a href="/sitemap">Sitemap</a></li></ul></div>
       <div><h4>${esc(u.contact)}</h4><ul><li><a href="mailto:hello@exactpdfedit.com" dir="ltr">hello@exactpdfedit.com</a></li></ul></div>
     </div>
@@ -210,6 +230,13 @@ export function footer(lang, alt) {
 // "Choose a PDF" box: hands the file to the editor (assets/handoff.js), optionally starting a tool.
 export function dropZone(lang, tool = "") {
   const u = UI[lang];
+  if (tool === "img2pdf") {
+    const [c, h, bad] = IMG_DZ[lang];
+    return `<div class="dz" data-dropzone data-tool="img2pdf" data-l-notimg="${esc(bad)}">
+  <label class="btn primary big"><svg class="i" viewBox="0 0 24 24"><path d="M4 20h16M12 4v11M7 9l5-5 5 5"/></svg>${esc(c)}<input type="file" accept="image/*" multiple hidden></label>
+  <p>${esc(h)}</p>
+</div>`;
+  }
   return `<div class="dz" data-dropzone${tool ? ` data-tool="${esc(tool)}"` : ""} data-l-notpdf="${esc(u.notPdf)}">
   <label class="btn primary big"><svg class="i" viewBox="0 0 24 24"><path d="M4 20h16M12 4v11M7 9l5-5 5 5"/></svg>${esc(u.choose)}<input type="file" accept="application/pdf,.pdf" hidden></label>
   <p>${esc(u.dropHint)}</p>

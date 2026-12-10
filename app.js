@@ -88,12 +88,17 @@ async function boot() {
         const { takeHandoff } = await import("./assets/handoff.js");
         const h = await takeHandoff();
         if (h && Date.now() - h.at < 10 * 60 * 1000) {
-          if (/[^\x00-\x7f]/.test(h.name)) ensureComplex().catch(() => {});
-          await openBytes(h.bytes, h.name);
+          if (h.images) { startTool = null; TOOLS.imagesToPdf(h.images.map((x) => new File([x.bytes], x.name, { type: x.type }))); }
+          else {
+            if (/[^\x00-\x7f]/.test(h.name)) ensureComplex().catch(() => {});
+            await openBytes(h.bytes, h.name);
+          }
         }
       } catch (e) { console.warn(e); }
       history.replaceState(null, "", location.pathname);
     }
+    // a tool that works without a PDF (landing pages link to /editor?tool=img2pdf)
+    if (startTool && TOOLS.noDoc(startTool)) { const id = startTool; startTool = null; TOOLS.openTools(id); }
   } catch (e) {
     console.error(e);
     lab.textContent = t("The editing engine could not load in this browser ({err}). Try a recent Chrome, Edge, Firefox or Safari.", { err: e.message });
@@ -128,7 +133,13 @@ async function openBytes(bytes, name, docId = null, password = null) {
   closeEditor(false); select(null);
   buildPages();
   updateUndo();
-  if (startTool) { const t = startTool; startTool = null; if (t === "sign") setTimeout(() => $("#tSign")?.click(), 300); else if (t === "text") setTimeout(() => $("#tText").click(), 0); }
+  if (startTool) {
+    const t = startTool; startTool = null;
+    if (t === "sign") setTimeout(() => $("#tSign")?.click(), 300);
+    else if (t === "text") setTimeout(() => $("#tText").click(), 0);
+    else if (t === "redact-draw") setTimeout(() => redactBar(true), 300);
+    else if (TOOLS.has(t)) setTimeout(() => TOOLS.openTools(t), 400);
+  }
   toast(t(ed.pageCount() > 1 ? "Opened {name} · {n} pages. Click any text to edit it." : "Opened {name} · 1 page. Click any text to edit it.", { name: fileName, n: ed.pageCount() }));
   window.dispatchEvent(new CustomEvent("epe-opened", { detail: { saved: !!EPE.docId } }));
   afterOpen(bytes);
