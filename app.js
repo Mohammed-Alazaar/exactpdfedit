@@ -14,6 +14,7 @@ const dlCap = (window.claude && window.claude.use) ? window.claude.use("download
 
 let mupdf, Engine, EngineMod, ed = null, fileName = "document.pdf";
 let clip = null; // copied image (see copy / paste images)
+let origBytes = null, wasEncrypted = false, openPw = null, origEd = null; // the file as opened (compare), its password
 const EPE = (window.EPE = window.EPE || { docId: null });
 let startTool = new URLSearchParams(location.search).get("tool");
 let complexReady = null;
@@ -101,14 +102,23 @@ async function boot() {
 boot();
 
 // ---------- open ----------
-async function openBytes(bytes, name, docId = null) {
+async function openBytes(bytes, name, docId = null, password = null) {
   if (!Engine) { toast(t("Still loading the engine, one moment…")); return; }
+  const keep = bytes.slice();
+  let ned;
   try {
-    ed = new Engine.Editor(bytes);
-    try { ed.doc.enableJournal(); } catch (_) {}
+    ned = new Engine.Editor(bytes, password);
   } catch (e) {
+    if (e.code === "password" || e.code === "badpassword") {
+      const pw = await askPassword(name, e.code === "badpassword");
+      if (pw !== null) return openBytes(keep, name, docId, pw);
+      return;
+    }
     toast(t("Couldn't open this file: {err}", { err: e.message || e })); return;
   }
+  ed = ned;
+  try { ed.doc.enableJournal(); } catch (_) {}
+  origBytes = keep; wasEncrypted = !!password; openPw = password; origEd = null;
   fileName = name || "document.pdf";
   EPE.docId = docId;
   dirty = false; clearTimeout(asT); fbMarks.clear(); hist = []; hpos = 0; renderHist();
@@ -227,6 +237,7 @@ function rerenderAll() { for (const p of pages) { p.dirty = true; } for (const p
 function isNear(p) { const r = p.el.getBoundingClientRect(); return r.bottom > -800 && r.top < innerHeight + 800; }
 
 function drawOverlay(p) {
+  const ae = document.activeElement, fk = ae && ae.classList && ae.classList.contains("fw") && p.ov.contains(ae) ? ae.dataset.k : null;
   p.ov.textContent = "";
   const Z = zoom;
   for (const img of p.data.images) {
@@ -258,6 +269,7 @@ function drawOverlay(p) {
     bindRunPointer(p, run, d);
     p.ov.append(d);
   }
+  drawWidgets(p, fk);
   void Z;
 }
 function place(d, p, b) {
@@ -361,7 +373,7 @@ function textInspector(box, s) {
 function ico(k) {
   const d = { al: "M4 6h16M4 10h10M4 14h16M4 18h10", ac: "M4 6h16M7 10h10M4 14h16M7 18h10", ar: "M4 6h16M10 10h10M4 14h16M10 18h10",
     rl: "M4 12a8 8 0 108-8H8M8 1L5 4l3 3", rr: "M20 12a8 8 0 11-8-8h4M16 1l3 3-3 3", fh: "M12 3v18M8 7L3 12l5 5zM16 7l5 5-5 5z", fv: "M3 12h18M7 8l5-5 5 5zM7 16l5 5 5-5z",
-    up: "M12 19V5M6 11l6-6 6 6", dn: "M12 5v14M6 13l6 6 6-6" }[k];
+    up: "M12 19V5M6 11l6-6 6 6", dn: "M12 5v14M6 13l6 6 6-6", hl: "M15 4l5 5-9 9H6v-5zM4 21h9" }[k];
   return `<svg class="i" viewBox="0 0 24 24"><path d="${d}"/></svg>`;
 }
 
@@ -1161,12 +1173,23 @@ const _build = buildPages;
 buildPages = function () { _build(); zoom = 1; fitWidth(); }; // eslint-disable-line no-func-assign
 
 // ---------- download ----------
-function buildBytes() {
+function buildBytes(opts = {}) {
   closeEditor(true);
   let bytes = ed.save();
   // shrink: keep only the glyphs actually used (matters after Arabic edits, which embed a full font)
-  try { const copy = new mupdf.PDFDocument(bytes); copy.subsetFonts(); bytes = copy.saveToBuffer("garbage=compact,compress").asUint8Array().slice(); } catch (_) {}
-  return bytes;
+  let copy = null;
+  try { copy = new mupdf.PDFDocument(bytes); copy.subsetFonts(); } catch (_) { copy = null; }
+  if (!copy) { if (opts.password || opts.strip) copy = new mupdf.PDFDocument(bytes); else return bytes; }
+  try {
+    if (opts.strip) {
+      const tr = copy.getTrailer(), d = tr.get("Info");
+      if (!d.isNull()) tr.delete("Info");
+      try { tr.get("Root").delete("Metadata"); tr.get("Root").delete("PieceInfo"); } catch (_) {}
+    }
+    let o = "garbage=compact,compress";
+    if (opts.password) o += `,encrypt=aes-256,user-password=${opts.password},owner-password=${opts.password}`;
+    return copy.saveToBuffer(o).asUint8Array().slice();
+  } finally { try { copy.destroy(); } catch (_) {} }
 }
 // small API for the account features (assets/editor-cloud.js)
 Object.assign(EPE, {
@@ -1176,11 +1199,11 @@ Object.assign(EPE, {
   pageCount: () => (ed ? ed.pageCount() : 0),
 });
 $("#dl").onclick = () => { if (ed) { closeEditor(true); askFileName(doDownload); } };
-async function doDownload(name) {
+async function doDownload(name, opts = {}) {
   if (!ed) return;
   closeEditor(true);
   let bytes;
-  try { bytes = buildBytes(); } catch (e) { toast(t("Couldn't build the PDF: {err}", { err: e.message || e })); return; }
+  try { bytes = buildBytes(opts); } catch (e) { toast(t("Couldn't build the PDF: {err}", { err: e.message || e })); return; }
   const cap = await dlCap;
   if (cap) {
     try { await cap.save({ filename: name, data: new Blob([bytes], { type: "application/pdf" }) }); toast(t("Saved {name}", { name })); window.dispatchEvent(new Event("epe-downloaded")); }
@@ -1380,7 +1403,7 @@ async function recentPut(entry, bytes) {
 async function recentRemove(id) { const list = (await recentList()).filter((r) => r.id !== id); await LS.put("recent", list); await LS.del("f:" + id); }
 function markDirty() { dirty = true; clearTimeout(asT); asT = setTimeout(autosave, 1200); }
 async function autosave() {
-  if (!ed || !curRecent) return;
+  if (!ed || !curRecent || wasEncrypted) return;
   try {
     const bytes = ed.save();
     await recentPut({ ...curRecent, at: Date.now(), edited: true, pages: ed.pageCount(), docId: EPE.docId || null }, bytes);
@@ -1393,7 +1416,7 @@ window.addEventListener("epe-saved", () => { dirty = false; if (curRecent) autos
 function afterOpen(bytes) {
   const sample = /^sample-/.test(fileName);
   if (reopenId) { curRecent = { id: reopenId, name: fileName, at: Date.now(), pages: ed.pageCount() }; reopenId = null; recentList().then((l) => { const r = l.find((x) => x.id === curRecent.id); if (r) curRecent.edited = r.edited; }); }
-  else if (!sample) { curRecent = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: fileName, at: Date.now(), pages: ed.pageCount(), edited: false }; recentPut(curRecent, bytes).catch(() => {}); }
+  else if (!sample && !wasEncrypted) { curRecent = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: fileName, at: Date.now(), pages: ed.pageCount(), edited: false }; recentPut(curRecent, bytes).catch(() => {}); }
   else curRecent = null;
   flashRuns(1800);
   setTimeout(() => startTour(), phone() ? 3500 : 1900);
@@ -1589,7 +1612,13 @@ $("#pages").addEventListener("contextmenu", (e) => {
     const k = [...p.ov.querySelectorAll(".run")].indexOf(runEl0), run = p.data.runs[k];
     if (!run || !run.editable) return;
     if (sel && sel.kind === "multi" && sel.items.some((o) => o.run === run)) {
-      openMenu(e.clientX, e.clientY, [{ label: t("Delete"), key: "Del", danger: true, fn: () => multiApply(null, "Delete text") }]);
+      const its = sel.items.slice();
+      openMenu(e.clientX, e.clientY, [
+        { label: t("Highlight"), fn: () => markRuns("Highlight", its) },
+        { label: t("Underline"), fn: () => markRuns("Underline", its) },
+        { label: t("Strike out"), fn: () => markRuns("StrikeOut", its) },
+        "-",
+        { label: t("Delete"), key: "Del", danger: true, fn: () => multiApply(null, "Delete text") }]);
       return;
     }
     select({ p, kind: "run", item: run }); runEl0.classList.add("sel");
@@ -1597,6 +1626,11 @@ $("#pages").addEventListener("contextmenu", (e) => {
       { label: t("Edit text"), key: "Enter", fn: () => openRunEditor(p, run, runEl0) },
       { label: t("Copy text"), fn: () => navigator.clipboard?.writeText(run.text).then(() => toast(t("Text copied."))) },
       ...(paragraphOf(p, run) ? [{ label: t("Edit the whole paragraph"), fn: () => openParagraphEditor(p, paragraphOf(p, run)) }] : []),
+      "-",
+      { label: t("Highlight"), fn: () => markRuns("Highlight", [{ p, run }]) },
+      { label: t("Underline"), fn: () => markRuns("Underline", [{ p, run }]) },
+      { label: t("Strike out"), fn: () => markRuns("StrikeOut", [{ p, run }]) },
+      { label: t("Add comment…"), fn: () => addComment(p, [run.bbox[2], run.bbox[1] - 4]) },
       "-",
       { label: t("Delete"), key: "Del", danger: true, fn: () => doOp(p, "Delete text", () => ed.deleteRun(p.i, run), t("Text removed.")) },
     ];
@@ -1626,6 +1660,7 @@ $("#pages").addEventListener("contextmenu", (e) => {
     select(null);
     items = [
       { label: t("Add text here"), key: "T", fn: () => { setMode("addtext"); newTextBox(p, [pt[0], pt[1], pt[0], pt[1]], true); } },
+      { label: t("Add comment…"), fn: () => addComment(p, pt) },
       ...(clip ? [{ label: t("Paste image here"), key: MOD + "V", fn: () => pasteImage(p.i) }] : []),
       "-",
       { label: t("+ Page after"), fn: () => addPageAfter(p.i) },
@@ -1639,22 +1674,43 @@ $("#pages").addEventListener("contextmenu", (e) => {
 // Download: choose the file name first
 // =====================================================================
 function outName() { return fileName.replace(/\.pdf$/i, "") + "-edited.pdf"; }
-function askFileName(then) {
+function askFileName(then, preset = null) {
   let pop = $("#namepop");
   if (pop) pop.remove();
   const inp = el("input", { type: "text", value: outName().replace(/\.pdf$/i, ""), spellcheck: false, "aria-label": t("File name") });
+  // options (folded away unless asked for): remove hidden info, add a password
+  const strip = el("input", { type: "checkbox", checked: !!(preset && preset.strip) });
+  const pwOn = el("input", { type: "checkbox", checked: !!(preset && "password" in preset) || wasEncrypted });
+  const pw = el("input", { type: "password", value: (preset && preset.password) || (wasEncrypted ? openPw || "" : ""), autocomplete: "new-password", placeholder: t("Password"), "aria-label": t("Password") });
+  const pwRow = el("div", { className: "nrow", hidden: !pwOn.checked }, pw);
+  pwOn.onchange = () => { pwRow.hidden = !pwOn.checked; if (pwOn.checked) pw.focus(); };
+  const err = el("p", { className: "ask-err", hidden: true });
+  const opts = el("details", { className: "nopts", open: !!(preset && Object.keys(preset).length) || wasEncrypted },
+    el("summary", {}, t("Options")),
+    el("label", { className: "ck" }, strip, el("span", {}, t("Remove hidden info (author, app, dates)"))),
+    el("label", { className: "ck" }, pwOn, el("span", {}, t("Protect with a password"))), pwRow,
+    el("button", { type: "button", className: "linkish", onclick: () => { pop.remove(); TOOLS.openTools("preview"); } }, t("Preview before downloading")));
   const go = () => {
     let n = inp.value.trim().replace(/[\\/:*?"<>|]+/g, "-") || "document";
+    const o = {};
+    if (strip.checked) o.strip = true;
+    if (pwOn.checked) {
+      const v = pw.value;
+      if (!v) { err.textContent = t("Type a password, or untick the password option."); err.hidden = false; pw.focus(); return; }
+      if (/,/.test(v)) { err.textContent = t("Passwords can't contain commas."); err.hidden = false; pw.focus(); return; }
+      o.password = v;
+    }
     pop.remove();
-    then(n + ".pdf");
+    then(n + ".pdf", o);
   };
   pop = el("form", { id: "namepop", onsubmit: (e) => { e.preventDefault(); go(); } },
     el("label", {}, el("span", {}, t("File name")), el("div", { className: "nrow" }, inp, el("span", { className: "muted" }, ".pdf"))),
+    opts, err,
     el("div", { className: "nb" }, el("button", { type: "button", onclick: () => pop.remove() }, t("Cancel")), el("button", { type: "submit", className: "primary" }, t("Download"))));
   pop.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); pop.remove(); } e.stopPropagation(); });
   document.body.append(pop);
   if (!phone()) { const r = $("#dl").getBoundingClientRect(); pop.style.top = r.bottom + 8 + "px"; pop.style.right = Math.max(8, innerWidth - r.right) + "px"; }
-  inp.focus(); inp.select();
+  if (preset && preset.password !== undefined) { pw.focus(); } else { inp.focus(); inp.select(); }
   setTimeout(() => document.addEventListener("pointerdown", function off(e) { if (!pop.isConnected) { document.removeEventListener("pointerdown", off); return; } if (!pop.contains(e.target)) { pop.remove(); document.removeEventListener("pointerdown", off); } }), 0);
 }
 
@@ -1757,7 +1813,9 @@ function showFtb(s) {
     el("span", { className: "fsep" }),
     tbtn("<b>B</b>", t("Bold"), () => apply({ bold: !st.bold }, "Bold"), st.bold),
     tbtn("<i style='font-family:serif'>I</i>", t("Italic"), () => apply({ italic: !st.italic }, "Italic"), st.italic),
-    el("span", { className: "fsep" }), col);
+    el("span", { className: "fsep" }), col,
+    el("span", { className: "fsep" }), tbtn(ico("hl"), t("Highlight"), () => markRuns("Highlight", s.kind === "multi" ? s.items.slice() : [{ p, run: s.item }])));
+  if (s.kind === "box") bar.lastChild.remove(), bar.lastChild.remove();
   if (s.kind === "run") bar.append(el("span", { className: "fsep" }), tbtn(ico("al"), t("Align left"), () => apply({ align: "left" }, "Align"), (s.item.align || "left") === "left"),
     tbtn(ico("ac"), t("Centre"), () => apply({ align: "center" }, "Align"), s.item.align === "center"), tbtn(ico("ar"), t("Align right"), () => apply({ align: "right" }, "Align"), s.item.align === "right"));
   bar.addEventListener("pointerdown", (e) => e.stopPropagation());
@@ -1959,7 +2017,9 @@ const OPNAME = { "Edit text": "Edited text", "Delete text": "Deleted text", "Mov
   "Add text": "Added text", "Edit text box": "Edited text box", "Delete text box": "Deleted text box", "Move text box": "Moved text box", "Resize text box": "Resized text box",
   "Add image": "Added image", "Delete image": "Deleted image", "Move image": "Moved image", "Resize image": "Resized image", "Rotate image": "Rotated image", "Nudge image": "Moved image", "Replace image": "Replaced image",
   "Flip image": "Flipped image", "Image opacity": "Changed opacity", "Bring to front": "Image to front", "Send to back": "Image to back", "Paste image": "Pasted image",
-  "Add page": "Added page", "Delete page": "Deleted page", "Edit paragraph": "Edited paragraph" };
+  "Add page": "Added page", "Delete page": "Deleted page", "Edit paragraph": "Edited paragraph",
+  Highlight: "Highlighted", Underline: "Underlined", StrikeOut: "Struck out", "Add comment": "Added comment", "Delete comment": "Deleted comment", "Fill in field": "Filled in a field",
+  "Edit document info": "Edited document info", "Remove hidden data": "Removed hidden data" };
 function histPre(p, label) {
   const it = sel && sel.item;
   return { label, page: p.i, bbox: it && it.bbox ? it.bbox.slice() : null, detail: it && typeof it.text === "string" ? it.text : it && it.meta ? it.meta.text : "" };
@@ -2082,6 +2142,121 @@ async function replaceInRuns(hits, rx, repl) {
   toast(t("Replaced {n} in {l} line(s).", { n, l: hits.length }) + (fb ? " " + t("{n} line(s) now use a similar font because the file's font lacks some letters.", { n: fb }) : ""), 6000);
   return true;
 }
+
+// =====================================================================
+// Passwords, form fields, highlights and comments, document info
+// =====================================================================
+// a small modal that asks for one line of text (password, comment…). Resolves null on cancel.
+function askInput({ title, label, type = "text", ok, note, value = "", multiline = false, error = "" }) {
+  return new Promise((resolve) => {
+    const inp = multiline ? el("textarea", { rows: 4, value }) : el("input", { type, value, autocomplete: type === "password" ? "current-password" : "off", spellcheck: false });
+    const err = el("p", { className: "ask-err", hidden: !error }, error);
+    const d = el("dialog", { className: "dlg ask-dlg" });
+    let done = false;
+    const end = (v) => { if (done) return; done = true; d.close(); d.remove(); resolve(v); };
+    const form = el("form", { onsubmit: (e) => { e.preventDefault(); end(inp.value); } },
+      el("div", { className: "dlg-h" }, el("h2", {}, title), el("button", { type: "button", className: "dlg-x", "aria-label": t("Close"), onclick: () => end(null) }, "×")),
+      el("div", { className: "dlg-b" }, note ? el("p", { className: "muted" }, note) : null, el("label", { className: "tl-f" }, el("span", {}, label), inp), err),
+      el("div", { className: "dlg-foot" }, el("span", { className: "grow" }), el("button", { type: "button", onclick: () => end(null) }, t("Cancel")), el("button", { type: "submit", className: "primary" }, ok || t("OK"))));
+    d.append(form);
+    d.addEventListener("cancel", (e) => { e.preventDefault(); end(null); });
+    d.addEventListener("keydown", (e) => e.stopPropagation());
+    if (multiline) inp.addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); end(inp.value); } });
+    document.body.append(d); d.showModal(); inp.focus(); inp.select?.();
+  });
+}
+function askPassword(name, wrong) {
+  return askInput({ title: t("This PDF is password protected"), label: t("Password"), type: "password", ok: t("Open"),
+    note: t("Type the password to open {name}. It stays in your browser.", { name: name || "PDF" }), error: wrong ? t("That password didn't work. Try again.") : "" });
+}
+
+// ---- form fields: real inputs over the PDF's own fields ----
+function drawWidgets(p, focusK) {
+  let ws = [];
+  try { ws = ed.widgets(p.i); } catch (_) { return; }
+  for (const w of ws) {
+    if (w.readOnly || !/^(text|checkbox|radio|choice)$/.test(w.type)) continue;
+    let d;
+    const commit = (v) => fillField(p, w.k, v);
+    if (w.type === "text") {
+      d = el(w.multiline ? "textarea" : "input", { className: "fw", value: w.value || "", spellcheck: false });
+      d.addEventListener("change", () => commit(d.value));
+      d.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Enter" && !w.multiline) { e.preventDefault(); d.blur(); } });
+    } else if (w.type === "choice") {
+      d = el("select", { className: "fw" }, el("option", { value: "" }, ""), ...(w.options || []).map((o) => el("option", { value: o, selected: o === w.value }, o)));
+      d.addEventListener("change", () => commit(d.value));
+    } else {
+      d = el("button", { type: "button", className: "fw fw-c" + (w.checked ? " on" : ""), "aria-pressed": w.checked ? "true" : "false" });
+      d.addEventListener("click", () => commit(w.type === "radio" ? true : !w.checked));
+    }
+    d.dataset.k = w.k;
+    d.title = w.label || w.name || t("Form field");
+    d.setAttribute("aria-label", d.title);
+    place(d, p, w.rect);
+    d.addEventListener("pointerdown", (e) => e.stopPropagation());
+    d.addEventListener("click", (e) => e.stopPropagation());
+    p.ov.append(d);
+    if (focusK !== null && focusK !== undefined && String(w.k) === String(focusK)) setTimeout(() => d.focus(), 0);
+  }
+}
+async function fillField(p, k, v) {
+  if (typeof v === "string" && needsComplex(v)) { try { await ensureComplex(v); } catch (e) { toast(t("Couldn't load the fonts for this language: {err}", { err: e.message || e })); } }
+  return doOp(p, "Fill in field", () => ed.setWidget(p.i, k, v));
+}
+function formFields() {
+  const out = [];
+  if (!ed) return out;
+  for (let i = 0; i < ed.pageCount(); i++) for (const w of ed.widgets(i)) if (!w.readOnly && /^(text|checkbox|radio|choice)$/.test(w.type)) out.push({ page: i, ...w });
+  return out;
+}
+
+// ---- highlight / underline / strike / comment ----
+const MARK_COL = { Highlight: [1, 0.85, 0], Underline: [0.1, 0.35, 0.85], StrikeOut: [0.85, 0.15, 0.15] };
+async function markRuns(type, items) {
+  if (!ed || !items.length) return;
+  closeEditor(true);
+  const byPage = new Map();
+  for (const o of items) { if (!byPage.has(o.p)) byPage.set(o.p, []); byPage.get(o.p).push(o.run.bbox); }
+  const msg = { Highlight: t("Highlighted. Undo, or Tools › Highlight and comment, removes it."), Underline: t("Underlined."), StrikeOut: t("Struck out.") }[type];
+  for (const [p, boxes] of byPage) await doOp(p, type, () => ed.addMarkup(p.i, type, boxes, MARK_COL[type]), msg);
+}
+async function addComment(p, pt) {
+  const text = await askInput({ title: t("Add comment"), label: t("Comment"), multiline: true, ok: t("Add") });
+  if (!text || !text.trim()) return;
+  const pg = ed.pageSize(p.i);
+  const x = Math.max(pg.x0, Math.min(pg.x0 + pg.w - 20, pt[0])), y = Math.max(pg.y0, Math.min(pg.y0 + pg.h - 20, pt[1]));
+  await doOp(p, "Add comment", () => ed.addNote(p.i, [x, y], text.trim()), t("Comment added. Readers see it as a note in any PDF app."));
+}
+function markSelection(type) {
+  if (sel && sel.kind === "run") return markRuns(type, [{ p: sel.p, run: sel.item }]), true;
+  if (sel && sel.kind === "multi") return markRuns(type, sel.items.slice()), true;
+  return false;
+}
+function metaOp(label, fn, msg) {
+  try { try { ed.doc.beginOperation(label); } catch (_) {} fn(); try { ed.doc.endOperation(); } catch (_) {} }
+  catch (e) { try { ed.doc.abandonOperation(); } catch (_) {} toast(t("That didn't work: {err}", { err: e.message || e })); return false; }
+  markDirty(); updateUndo();
+  histPush({ label, page: null, bbox: null, detail: "" });
+  if (msg) toast(msg);
+  return true;
+}
+function goPage(i) { const p = pages[i]; if (p) p.el.scrollIntoView({ block: "start", behavior: "smooth" }); }
+// the file as it was opened, for "Compare with original"
+function originalEditor() {
+  if (!origEd && origBytes) origEd = new Engine.Editor(origBytes.slice(), openPw);
+  return origEd;
+}
+async function pngURL(png) { return URL.createObjectURL(new Blob([png], { type: "image/png" })); }
+
+// ---- paste a PDF or picture from the clipboard ----
+document.addEventListener("paste", (e) => {
+  const tg = e.target;
+  if (tg && (tg.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName))) return;
+  const f = [...(e.clipboardData?.files || [])][0];
+  if (!f) return;
+  if (/pdf$/i.test(f.type) || /\.pdf$/i.test(f.name)) { e.preventDefault(); openFile(f); }
+  else if (/^image\//.test(f.type)) { e.preventDefault(); if (ed) startImage(f); else TOOLS.imagesToPdf([f]); }
+});
 const TOOLS = installTools({
   t, toast, el, $,
   ed: () => ed, fileName: () => fileName, currentPage: () => (pages.length ? currentPage() : 0),
@@ -2094,6 +2269,15 @@ const TOOLS = installTools({
   textImage, stampImage, startImage,
   findRuns, showHits, jumpToHit, replaceInRuns, clearHits: () => { if (hitList.length) showHits([]); },
   selectedText: () => (sel && sel.kind === "run" ? sel.item.text : ""),
+  formFields, fillField: (i, k, v) => fillField(pages[i], k, v), goPage,
+  markSelection, hasSelection: () => !!(sel && (sel.kind === "run" || sel.kind === "multi")),
+  listAnnots: () => ed.listAnnots(), deleteAnnot: (i, k) => doOp(pages[i], "Delete comment", () => ed.deleteAnnot(i, k), t("Removed.")),
+  getInfo: () => ed.getInfo(), metaOp, setInfo: (f) => ed.setInfo(f), clearInfo: () => ed.clearInfo(),
+  buildBytes: (o) => buildBytes(o), downloadEdited: (o) => askFileName(doDownload, o || null),
+  render: (i, scale) => ed.render(i, scale), renderOriginal: (i, scale) => { const o = originalEditor(); return o && i < o.pageCount() ? o.render(i, scale) : null; },
+  originalPages: () => { const o = originalEditor(); return o ? o.pageCount() : 0; },
+  pageCount: () => ed.pageCount(), pngURL, mupdf: () => mupdf,
+  openBytes: (b, n) => openBytes(b, n), isDirty: () => dirty, wasEncrypted: () => wasEncrypted,
 });
 EPE.tools = TOOLS;
 $("#tTools").onclick = () => TOOLS.openTools();
