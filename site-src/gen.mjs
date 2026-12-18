@@ -21,7 +21,7 @@ const app = (lang, url, desc) => ({
 });
 // Who runs the site and what it is: lets search engines and AI assistants tie every page to one entity.
 const org = () => ({ "@type": "Organization", "@id": SITE + "/#org", name: "ExactPDFEdit", url: SITE + "/",
-  logo: SITE + "/assets/favicon.svg", email: "hello@exactpdfedit.com",
+  logo: SITE + "/assets/logo-512.png", email: "hello@exactpdfedit.com",
   parentOrganization: { "@type": "Organization", "@id": SITE + "/#developer", name: COMPANY.name, legalName: COMPANY.legalName, url: COMPANY.url } });
 const site = (lang) => ({ "@type": "WebSite", "@id": SITE + "/#website", name: "ExactPDFEdit", url: SITE + "/", inLanguage: LANGS, publisher: { "@id": SITE + "/#org" } });
 const howTo = (name, desc, steps, url) => ({ "@type": "HowTo", name, description: desc, url, totalTime: "PT2M",

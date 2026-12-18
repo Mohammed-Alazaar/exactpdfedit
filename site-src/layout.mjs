@@ -156,7 +156,10 @@ ${alts}
 <meta property="og:locale" content="${{ en: "en_US", ar: "ar_AR", tr: "tr_TR", de: "de_DE", es: "es_ES", fr: "fr_FR" }[lang]}">
 ${ogImage(image)}
 <meta name="theme-color" content="#1c1d1f">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/assets/favicon-96.png" type="image/png" sizes="96x96">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?${fonts}&display=swap" rel="stylesheet">
 <script src="/assets/theme.js"></script>
