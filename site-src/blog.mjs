@@ -92,7 +92,7 @@ export function renderPost(lang, p, altLangs) {
     datePublished: p.published_at, dateModified: p.updated_at || p.published_at, inLanguage: lang, mainEntityOfPage: SITE + path,
     image: cover || undefined, url: SITE + path, wordCount: words(p.body_md),
     author: { "@type": "Organization", name: "ExactPDFEdit", url: SITE + "/" },
-    publisher: { "@type": "Organization", "@id": SITE + "/#org", name: "ExactPDFEdit", url: SITE + "/", logo: { "@type": "ImageObject", url: SITE + "/assets/favicon.svg" } },
+    publisher: { "@type": "Organization", "@id": SITE + "/#org", name: "ExactPDFEdit", url: SITE + "/", logo: { "@type": "ImageObject", url: SITE + "/assets/logo-512.png" } },
     isPartOf: { "@type": "Blog", name: u.blogTitle, url: SITE + P + "/blog" },
     about: { "@type": "WebApplication", name: "ExactPDFEdit", url: SITE + P + "/", applicationCategory: "BusinessApplication", offers: { "@type": "Offer", price: "0", priceCurrency: "USD" } } };
   const crumbs = { "@type": "BreadcrumbList", itemListElement: [
