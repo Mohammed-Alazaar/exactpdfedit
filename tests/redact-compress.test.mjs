@@ -37,4 +37,21 @@ const r = compressPdf(mupdf, big, "medium");
 assert.ok(r.images === 1 && r.bytes.length < big.length / 2, `smaller: ${big.length} -> ${r.bytes.length}`);
 const re = new mupdf.PDFDocument(r.bytes); assert.equal(re.countPages(), 1); re.loadPage(0).toPixmap([0.2, 0, 0, 0.2, 0, 0], mupdf.ColorSpace.DeviceRGB);
 const light = compressPdf(mupdf, sample, "light"); assert.ok(light.bytes.length > 100);
+// compression keeps pictures with transparency (logos, drawn signatures): they were saved without their data
+for (const level of ["light", "medium", "strong"]) {
+  const td = new mupdf.PDFDocument();
+  const rgb = new mupdf.Pixmap(mupdf.ColorSpace.DeviceRGB, [0, 0, 900, 400], false); const rp = rgb.getPixels();
+  for (let k = 0; k < rp.length; k += 3) { rp[k] = 200; rp[k + 1] = 30; rp[k + 2] = 30; }
+  const a = new mupdf.Pixmap(mupdf.ColorSpace.DeviceGray, [0, 0, 900, 400], false); const ap = a.getPixels();
+  for (let k = 0; k < ap.length; k++) ap[k] = k % 900 < 450 ? 255 : 0;
+  const logo = td.addImage(new mupdf.Image(rgb)); logo.put("SMask", td.addImage(new mupdf.Image(a)));
+  const tr = td.newDictionary(), tx = td.newDictionary(); tx.put("Logo", logo); tx.put("Im0", td.addImage(img)); tr.put("XObject", tx);
+  td.insertPage(-1, td.addPage([0, 0, 600, 450], 0, tr, "q 300 0 0 225 0 0 cm /Im0 Do Q q 200 0 0 100 350 300 cm /Logo Do Q"));
+  const small = new mupdf.PDFDocument(compressPdf(mupdf, td.saveToBuffer("compress").asUint8Array().slice(), level).bytes);
+  small.findPage(0).get("Resources").get("XObject").forEach((v, k) => assert.ok(v.isStream(), `${level}: ${k} keeps its data`));
+  const p = small.loadPage(0).toPixmap([1, 0, 0, 1, 0, 0], mupdf.ColorSpace.DeviceRGB), q = p.getPixels();
+  const at = (x, y) => [...q.slice((y * 600 + x) * 3, (y * 600 + x) * 3 + 3)];
+  assert.ok(at(400, 100)[0] > 180 && at(400, 100)[1] < 60, `${level}: logo is drawn, got ${at(400, 100)}`);
+  assert.ok(at(500, 100)[1] > 240, `${level}: transparent part stays clear, got ${at(500, 100)}`);
+}
 console.log("ALL OK", big.length, "->", r.bytes.length);
