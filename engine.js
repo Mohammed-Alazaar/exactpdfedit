@@ -1190,7 +1190,8 @@ export function compressPdf(mupdf, bytes, level = "medium") {
         let obj;
         try { obj = doc.newIndirect(k); if (!obj.isStream()) continue; } catch (_) { continue; }
         try {
-          const d = obj.resolve();
+          // Use the reference itself: resolve() on a stream makes MuPDF save some images without their data.
+          const d = obj;
           if (d.get("Subtype").toString() !== "/Image") continue;
           if (d.get("ImageMask").toString() === "true" || !d.get("SMask").isNull() || !d.get("Mask").isNull()) continue;
           const W = d.get("Width").asNumber(), H = d.get("Height").asNumber();
