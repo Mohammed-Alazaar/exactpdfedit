@@ -37,8 +37,9 @@
   async function save(blob, name) {
     try {
       var r = await call("save", { file: await send(blob, name) });
-      if (!r.cancelled) savedBar(r);
-    } catch (e) { toast(T("Couldn't save: {err}", { err: e.message })); }
+      if (r.cancelled) return false;
+      savedBar(r); return true;
+    } catch (e) { toast(T("Couldn't save: {err}", { err: e.message })); return false; }
   }
   function savedBar(r) {
     var old = document.getElementById("savedbar"); if (old) old.remove();
@@ -108,7 +109,7 @@
     }
     return false;
   }
-  window.EPEApp = { incoming: incoming, back: back };
+  window.EPEApp = { incoming: incoming, back: back, save: save };
 
   function theme() { call("theme", { light: document.documentElement.getAttribute("data-theme") === "light" }); }
   new MutationObserver(theme).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });

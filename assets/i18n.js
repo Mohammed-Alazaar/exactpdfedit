@@ -747,7 +747,7 @@ var EPE_STRINGS = [
   function page() {
     if (APP) langMenu();
     if (L === "en") return;
-    if (L === "ar" && !document.querySelector("link[data-ar-font]")) {
+    if (L === "ar" && !window.EPEApp && !document.querySelector("link[data-ar-font]")) {
       var f = document.createElement("link"); f.rel = "stylesheet"; f.setAttribute("data-ar-font", "");
       f.href = "https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap"; document.head.appendChild(f);
     }

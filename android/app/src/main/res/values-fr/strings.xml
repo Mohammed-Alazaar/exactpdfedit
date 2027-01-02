@@ -5,4 +5,5 @@
     <string name="leave_yes">Quitter</string>
     <string name="cant_open">Impossible d’ouvrir ce fichier.</string>
     <string name="downloading">Téléchargement de %1$s</string>
+    <string name="crashed">L’éditeur s’est arrêté. Votre PDF est peut-être trop volumineux pour la mémoire de ce téléphone. Rouvrez l’application pour continuer.</string>
 </resources>

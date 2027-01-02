@@ -6,4 +6,5 @@
     <string name="leave_yes">Leave</string>
     <string name="cant_open">This file couldn\'t be opened.</string>
     <string name="downloading">Downloading %1$s</string>
+    <string name="crashed">The editor stopped working. Your PDF may be too large for this phone\'s memory. Open the app again to continue.</string>
 </resources>

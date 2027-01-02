@@ -5,4 +5,5 @@
     <string name="leave_yes">Çık</string>
     <string name="cant_open">Bu dosya açılamadı.</string>
     <string name="downloading">%1$s indiriliyor</string>
+    <string name="crashed">Düzenleyici durdu. PDF\'niz bu telefonun belleği için çok büyük olabilir. Devam etmek için uygulamayı yeniden açın.</string>
 </resources>

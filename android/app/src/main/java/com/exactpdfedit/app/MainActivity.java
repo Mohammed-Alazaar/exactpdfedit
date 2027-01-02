@@ -97,6 +97,7 @@ public class MainActivity extends ComponentActivity {
     private ValueCallback<Uri[]> fileCallback;
     private Outgoing saveAs;          // Android 9 and older: waiting for the person to pick a place
     private Reply saveAsReply;
+    private long lastCrash;
 
     private final ActivityResultLauncher<Intent> pickFiles = registerForActivityResult(
             new ActivityResultContracts.StartActivityForResult(), r -> {
@@ -130,6 +131,7 @@ public class MainActivity extends ComponentActivity {
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
+        if (Build.VERSION.SDK_INT >= 29) getWindow().setNavigationBarContrastEnforced(false); // no grey strip behind the buttons
         root = new FrameLayout(this);
         setContentView(root);
         ViewCompat.setOnApplyWindowInsetsListener(root, (v, in) -> {
@@ -223,6 +225,15 @@ public class MainActivity extends ComponentActivity {
             // The page ran out of memory. Start it again; the editor offers to continue the last file.
             root.removeView(v);
             v.destroy();
+            web = null;
+            long now = android.os.SystemClock.elapsedRealtime();
+            boolean again = lastCrash != 0 && now - lastCrash < 30000; // don't restart over and over
+            lastCrash = now;
+            if (again) {
+                new AlertDialog.Builder(MainActivity.this).setMessage(R.string.crashed).setCancelable(false)
+                        .setPositiveButton(android.R.string.ok, (x, w) -> finish()).show();
+                return true;
+            }
             makeWebView();
             web.loadUrl(ORIGIN + "/editor");
             return true;
@@ -330,6 +341,7 @@ public class MainActivity extends ComponentActivity {
                 if (old != null) old.file.delete();
                 runOnUiThread(() -> { if (web != null) web.evaluateJavascript("window.EPEApp && EPEApp.incoming()", null); });
             } catch (Exception e) {
+                android.util.Log.w("ExactPDFEdit", "Could not read the incoming file", e);
                 runOnUiThread(() -> { if (!isFinishing()) new AlertDialog.Builder(this).setMessage(R.string.cant_open).setPositiveButton(android.R.string.ok, null).show(); });
             }
         });
@@ -481,7 +493,7 @@ public class MainActivity extends ComponentActivity {
     private File newFile(String dir) throws IOException {
         File d = new File(getCacheDir(), dir);
         if (!d.isDirectory() && !d.mkdirs()) throw new IOException("cache");
-        return File.createTempFile("f", null, d);
+        return File.createTempFile("epe", null, d); // the prefix needs 3 letters or more
     }
 
     /** A name without folders or characters Android's storage refuses, short enough for it too. */
