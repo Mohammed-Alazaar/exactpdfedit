@@ -1220,6 +1220,10 @@ async function doDownload(name, opts = {}) {
   closeEditor(true);
   let bytes;
   try { bytes = buildBytes(opts); } catch (e) { toast(t("Couldn't build the PDF: {err}", { err: e.message || e })); return; }
+  if (window.EPEApp) { // the Android app: only a file that was really written counts as downloaded
+    if (await window.EPEApp.save(new Blob([bytes], { type: "application/pdf" }), name)) window.dispatchEvent(new Event("epe-downloaded"));
+    return;
+  }
   const cap = await dlCap;
   if (cap) {
     try { await cap.save({ filename: name, data: new Blob([bytes], { type: "application/pdf" }) }); toast(t("Saved {name}", { name })); window.dispatchEvent(new Event("epe-downloaded")); }
@@ -2340,7 +2344,7 @@ EPE.tools = TOOLS;
 $("#tTools").onclick = () => TOOLS.openTools();
 
 // ---- works offline (service worker), opens PDFs from the OS and the share sheet ----
-if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+if (!window.EPEApp && "serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
   addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));
 }
 async function whenEngine() { while (!Engine) await new Promise((r) => setTimeout(r, 150)); }

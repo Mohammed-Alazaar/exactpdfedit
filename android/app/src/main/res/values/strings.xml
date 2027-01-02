@@ -1,0 +1,10 @@
+<resources>
+    <string name="app_name" translatable="false">ExactPDFEdit</string>
+    <string name="old_webview">ExactPDFEdit needs a newer version of Android System WebView to run. Please update it in the Play Store, then open the app again.</string>
+    <string name="update">Update</string>
+    <string name="leave">Leave this PDF? Changes you haven\'t downloaded will be closed.</string>
+    <string name="leave_yes">Leave</string>
+    <string name="cant_open">This file couldn\'t be opened.</string>
+    <string name="downloading">Downloading %1$s</string>
+    <string name="crashed">The editor stopped working. Your PDF may be too large for this phone\'s memory. Open the app again to continue.</string>
+</resources>

@@ -1,0 +1,58 @@
+plugins { id "com.android.application" }
+
+// The signing key is not in this public repository. keystore.properties (git-ignored) says where it is:
+// storeFile, storePassword, keyAlias, keyPassword. Updates must be signed with the same key.
+def keys = new Properties()
+def keysFile = rootProject.file("keystore.properties")
+if (keysFile.exists()) keysFile.withInputStream { keys.load(it) }
+
+// Packs the editor from the website's own files (see bundle-web.mjs).
+abstract class BundleWeb extends DefaultTask {
+    @InputFiles @PathSensitive(PathSensitivity.RELATIVE) abstract ConfigurableFileCollection getSources()
+    @Internal abstract RegularFileProperty getScript()
+    @OutputDirectory abstract DirectoryProperty getOut()
+    @Inject abstract ExecOperations getExec()
+    @TaskAction void run() { exec.exec { commandLine "node", script.get().asFile.path, out.get().asFile.path } }
+}
+def site = rootProject.file("..")
+def bundleWeb = tasks.register("bundleWeb", BundleWeb) {
+    script = rootProject.file("bundle-web.mjs")
+    sources.from(rootProject.file("bundle-web.mjs"), rootProject.fileTree("web"),
+            fileTree(site) { include "*.html", "*.js", "*.wasm", "sample*.pdf", "favicon.ico", "assets/**", "hb/**", "fonts/**", "vendor/**" })
+}
+
+android {
+    namespace = "com.exactpdfedit.app"
+    compileSdk = 36
+    defaultConfig {
+        applicationId = "com.exactpdfedit.app"
+        minSdk = 26
+        targetSdk = 36
+        versionCode = 1
+        versionName = "1.0.0"
+    }
+    signingConfigs {
+        if (keys.storeFile) release {
+            storeFile = file(keys.storeFile)
+            storePassword = keys.storePassword
+            keyAlias = keys.keyAlias
+            keyPassword = keys.keyPassword
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled = true
+            shrinkResources = true
+            proguardFiles getDefaultProguardFile("proguard-android-optimize.txt")
+            signingConfig = signingConfigs.findByName("release")
+        }
+    }
+    compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
+}
+androidComponents.onVariants(androidComponents.selector().all()) { it.sources.assets.addGeneratedSourceDirectory(bundleWeb) { t -> t.out } }
+
+dependencies {
+    implementation "androidx.activity:activity:1.10.1"
+    implementation "androidx.core:core:1.16.0"
+    implementation "androidx.webkit:webkit:1.14.0"
+}

@@ -1,0 +1,9 @@
+<resources>
+    <string name="old_webview">يحتاج ExactPDFEdit إلى إصدار أحدث من Android System WebView. حدّثه من متجر Play ثم افتح التطبيق مرة أخرى.</string>
+    <string name="update">تحديث</string>
+    <string name="leave">هل تريد مغادرة هذا الملف؟ ستُغلق التعديلات التي لم تنزّلها.</string>
+    <string name="leave_yes">مغادرة</string>
+    <string name="cant_open">تعذّر فتح هذا الملف.</string>
+    <string name="downloading">جارٍ تنزيل %1$s</string>
+    <string name="crashed">توقّف المحرّر عن العمل. قد يكون ملفك أكبر من ذاكرة هذا الهاتف. افتح التطبيق مرة أخرى للمتابعة.</string>
+</resources>
