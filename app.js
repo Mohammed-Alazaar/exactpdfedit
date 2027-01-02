@@ -2340,7 +2340,7 @@ EPE.tools = TOOLS;
 $("#tTools").onclick = () => TOOLS.openTools();
 
 // ---- works offline (service worker), opens PDFs from the OS and the share sheet ----
-if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+if (!window.EPEApp && "serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
   addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));
 }
 async function whenEngine() { while (!Engine) await new Promise((r) => setTimeout(r, 150)); }

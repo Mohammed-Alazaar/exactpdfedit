@@ -1,0 +1,10 @@
+<resources>
+    <color name="desk">#1C1D1F</color>
+    <color name="red">#D33A2C</color>
+    <style name="App" parent="android:Theme.DeviceDefault.NoActionBar">
+        <item name="android:windowBackground">@color/desk</item>
+        <item name="android:colorAccent">@color/red</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+</resources>

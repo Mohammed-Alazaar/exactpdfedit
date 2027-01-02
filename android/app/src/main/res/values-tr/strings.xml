@@ -1,0 +1,8 @@
+<resources>
+    <string name="old_webview">ExactPDFEdit için Android System WebView\'ün daha yeni bir sürümü gerekiyor. Play Store\'dan güncelleyip uygulamayı yeniden açın.</string>
+    <string name="update">Güncelle</string>
+    <string name="leave">Bu PDF\'den çıkılsın mı? İndirmediğiniz değişiklikler kapatılır.</string>
+    <string name="leave_yes">Çık</string>
+    <string name="cant_open">Bu dosya açılamadı.</string>
+    <string name="downloading">%1$s indiriliyor</string>
+</resources>

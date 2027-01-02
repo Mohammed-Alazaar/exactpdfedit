@@ -1,0 +1,8 @@
+<resources>
+    <string name="old_webview">ExactPDFEdit benötigt eine neuere Version von Android System WebView. Bitte im Play Store aktualisieren und die App erneut öffnen.</string>
+    <string name="update">Aktualisieren</string>
+    <string name="leave">Dieses PDF verlassen? Nicht heruntergeladene Änderungen werden geschlossen.</string>
+    <string name="leave_yes">Verlassen</string>
+    <string name="cant_open">Diese Datei konnte nicht geöffnet werden.</string>
+    <string name="downloading">%1$s wird heruntergeladen</string>
+</resources>
